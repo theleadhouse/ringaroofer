@@ -16,7 +16,7 @@ import { sell, loadModes, BUYERS } from "../_lib/buyers.js";
 import { logLead, sourceOf } from "../_lib/leadlog.js";
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const S = (v, n = 120) => String(v == null ? "" : v).trim().slice(0, n);
-const ALLOWED = /^https:\/\/(www\.)?(ringaroofer|bathvisionary)\.com$|\.pages\.dev$/;
+const ALLOWED = /^https:\/\/(www\.)?(ringaroofer|bathvisionary|mylocalwindowspro)\.com$|\.pages\.dev$/;
 
 // Cross-site forms (bathvisionary.com hero form posts to api.homeproradar.com/api/quote): answer CORS for allowed origins only.
 const cors = (o) => (o && ALLOWED.test(o) ? { "Access-Control-Allow-Origin": o, "Vary": "Origin" } : {});
