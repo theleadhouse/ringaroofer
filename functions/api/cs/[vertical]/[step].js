@@ -90,8 +90,9 @@ export async function onRequestGet({ request, env, params }) {
   if (!env.CS_BRIDGE_KEY || u.searchParams.get("k") !== env.CS_BRIDGE_KEY) return new Response("unauthorized", { status: 401 });
   const days = Math.min(30, +u.searchParams.get("days") || 1), since = Date.now() - days * 86400000, db = env.LEADS_DB;
   let rows = [];
-  try { rows = (await db.prepare("SELECT * FROM cs_log WHERE vertical=?1 AND ts>?2 ORDER BY ts DESC LIMIT 500").bind(params.vertical, since).all()).results || []; } catch {}
+  try { rows = (await db.prepare("SELECT * FROM cs_log WHERE vertical=?1 AND ts>?2 ORDER BY ts DESC LIMIT 5000").bind(params.vertical, since).all()).results || []; } catch {}
   const pings = rows.filter((r) => r.step === "ping"), acc = rows.filter((r) => r.step === "accept");
+  if (u.searchParams.get("format") === "json") return new Response(JSON.stringify(rows.map(({ extra, ...r }) => ({ ...r, caller: String(r.caller).slice(-4) }))), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   const by = {}; for (const r of pings) { const k = r.accepted ? "bid placed" : r.reason; by[k] = (by[k] || 0) + 1; }
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const et = (ts) => new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
