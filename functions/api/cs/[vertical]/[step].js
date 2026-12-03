@@ -62,7 +62,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     const r = await td(`ping/${cfg.endpoint}`, { traffic_source_id: cfg.ts, caller_id: caller, zip, trackdrive_number: cfg.number, sub_id: cfg.sub });
     const allow = (env.CS_BUYER_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
     const buyers = (r.j.buyers || []).filter((b) => b.ping_id && +b.offer_conversion_payout > 0 && (!allow.length || allow.includes(String(b.id))));
-    if (!buyers.length) return no(r.status === 200 ? "no_buyer" : "trackdrive_error", { td: r.status });
+    if (!buyers.length) return no(r.status === 200 ? "no_buyer" : "trackdrive_error", { td: r.status, resp: JSON.stringify(r.j).slice(0, 400) });
     const best = buyers.sort((a, b) => b.offer_conversion_payout - a.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
     if (+best.current_conversion_duration > 90) return no("buyer_duration_over_90", { payout });
     const keep = Math.max(num(env.CS_MARGIN, 15), payout * num(env.CS_MARGIN_PCT, 0));
@@ -92,7 +92,7 @@ export async function onRequestGet({ request, env, params }) {
   let rows = [];
   try { rows = (await db.prepare("SELECT * FROM cs_log WHERE vertical=?1 AND ts>?2 ORDER BY ts DESC LIMIT 5000").bind(params.vertical, since).all()).results || []; } catch {}
   const pings = rows.filter((r) => r.step === "ping"), acc = rows.filter((r) => r.step === "accept");
-  if (u.searchParams.get("format") === "json") return new Response(JSON.stringify(rows.map(({ extra, ...r }) => ({ ...r, caller: String(r.caller).slice(-4) }))), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  if (u.searchParams.get("format") === "json") return new Response(JSON.stringify(rows.map((r) => ({ ...r, caller: String(r.caller).slice(-4) }))), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   const by = {}; for (const r of pings) { const k = r.accepted ? "bid placed" : r.reason; by[k] = (by[k] || 0) + 1; }
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const et = (ts) => new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
