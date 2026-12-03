@@ -6,9 +6,9 @@
  * Calls land on traffic source 1122 tagged sub_id=csrl, so they can be filtered in TrackDrive.
  * Cloudflare settings (Pages -> Settings -> Variables and Secrets):
  *   CS_BRIDGE_KEY   (secret, required) CallScaler sends it as header X-Bridge-Key
- *   CS_MIN_PAYOUT   skip calls whose best buyer pays less (default 60)
- *   CS_MARGIN_PCT   share of the payout we keep (default 0.30 = we bid 70%, lifted to CS_MIN_BID)   CS_MARGIN  never keep less than this (default 10)
- *   CS_MIN_BID      lowest bid (default 50 = CallScaler HVAC minimum)        CS_MAX_BID  highest bid (default 100)
+ *   CS_MIN_PAYOUT   skip calls whose best buyer pays less (default 55)
+ *   CS_MARGIN_PCT   share of the payout we keep (default 0.10 = we bid 90%, lifted to CS_MIN_BID)   CS_MARGIN  never keep less than this (default 5)
+ *   CS_MIN_BID      lowest bid (default 50 = CallScaler HVAC minimum)        CS_MAX_BID  highest bid (default 130)
  *   CS_ZIP_FILTER   "1" = only ZIPs on the eLocal top-6,000 list (default off: nationwide)
  *   CS_BUYER_IDS    optional comma list of TrackDrive buyer ids allowed (e.g. only the eLocal buyers)
  *   CS_PAUSED       "1" rejects every ping (instant off switch)
@@ -67,10 +67,10 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     if (!buyers.length) return no(r.status === 200 ? "no_buyer" : "trackdrive_error", { td: r.status, resp: JSON.stringify(r.j).slice(0, 400) });
     const best = buyers.sort((a, b) => b.offer_conversion_payout - a.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
     if (+best.current_conversion_duration > 90) return no("buyer_duration_over_90", { payout });
-    if (payout < num(env.CS_MIN_PAYOUT, 60)) return no("payout_under_min", { payout });
+    if (payout < num(env.CS_MIN_PAYOUT, 55)) return no("payout_under_min", { payout });
     // bid 70% of the payout, lifted to CallScaler's $50 minimum, capped at $100; always keep at least CS_MARGIN ($10)
-    const bid = Math.min(num(env.CS_MAX_BID, 100), Math.max(num(env.CS_MIN_BID, 50), Math.floor(payout * (1 - num(env.CS_MARGIN_PCT, 0.30)))));
-    if (payout - bid < num(env.CS_MARGIN, 10)) return no("below_floor", { payout, bid });
+    const bid = Math.min(num(env.CS_MAX_BID, 130), Math.max(num(env.CS_MIN_BID, 50), Math.floor(payout * (1 - num(env.CS_MARGIN_PCT, 0.10)))));
+    if (payout - bid < num(env.CS_MARGIN, 5)) return no("below_floor", { payout, bid });
     L("ping", { caller, zip, ref: d.ref_id, accepted: true, payout, bid, buyer: best.id, ping_id: best.ping_id, ms: Date.now() - t0 });
     return J({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id });
   }
@@ -100,7 +100,7 @@ export async function onRequestGet({ request, env, params }) {
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const et = (ts) => new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const money = (v) => (v == null ? "" : "$" + (+v).toFixed(2));
-  const WHY = { zip_not_on_list: "ZIP not in our top-6,000 list", below_floor: "margin would be under $10", payout_under_min: "best buyer pays under $60", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s" };
+  const WHY = { zip_not_on_list: "ZIP not in our top-6,000 list", below_floor: "margin would be under $5", payout_under_min: "best buyer pays under $55", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s" };
   const tr = rows.map((r) => `<tr class="${r.accepted ? "ok" : "no"}"><td>${et(r.ts)}</td><td>${r.step}</td><td>${esc(r.zip)}</td><td>…${esc(String(r.caller).slice(-4))}</td><td>${r.accepted ? "✔" : "✘"}</td><td>${esc(r.accepted ? "" : WHY[r.reason] || r.reason)}</td><td>${money(r.payout)}</td><td>${money(r.bid)}</td><td>${r.payout != null && r.bid != null ? money(r.payout - r.bid) : ""}</td><td>${r.ms ?? ""}</td></tr>`).join("");
   const sum = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li><b>${n}</b> ${esc(k === "bid placed" ? "bid placed" : WHY[k] || k)}</li>`).join("");
   const html = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>CallScaler ${esc(params.vertical)} bridge</title>

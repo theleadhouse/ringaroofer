@@ -13,8 +13,8 @@ export async function onRequestGet({ request, env }) {
   if (!(await isAdmin(request, env))) return J({ error: "locked" }, 401);
   const db = env.LEADS_DB; if (!db) return J({ error: "no_db" }, 503);
   const u = new URL(request.url), R = range(u), v = u.searchParams.get("vertical") || "";
-  const rules = { min_payout: num(env.CS_MIN_PAYOUT, 60), share: 1 - num(env.CS_MARGIN_PCT, 0.30), min_bid: num(env.CS_MIN_BID, 50), max_bid: num(env.CS_MAX_BID, 100),
-    margin: num(env.CS_MARGIN, 10), paused: env.CS_PAUSED === "1", zip_filter: env.CS_ZIP_FILTER === "1" };
+  const rules = { min_payout: num(env.CS_MIN_PAYOUT, 55), share: 1 - num(env.CS_MARGIN_PCT, 0.10), min_bid: num(env.CS_MIN_BID, 50), max_bid: num(env.CS_MAX_BID, 130),
+    margin: num(env.CS_MARGIN, 5), paused: env.CS_PAUSED === "1", zip_filter: env.CS_ZIP_FILTER === "1" };
   let rows = [];
   try {
     rows = (await db.prepare(`SELECT ts, vertical, step, caller, zip, accepted, reason, payout, bid, buyer, ping_id, ms, extra FROM cs_log WHERE ts >= ?1 AND ts < ?2 ${v ? "AND vertical = ?3" : ""} ORDER BY ts DESC LIMIT 20000`)
