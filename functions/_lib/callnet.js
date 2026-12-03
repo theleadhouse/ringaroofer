@@ -13,7 +13,9 @@ export const BUYERS = [
   { id: "elocal", name: "eLocal", via: "TrackDrive RTB", trades: ["HVAC"], status: "live", pays: "Revenue share of the live top bid", billable: "130 s", note: "Ping needs caller_id to avoid eLocal duplicate replies." },
   { id: "networx", name: "Networx", via: "TrackDrive RTB", trades: ["HVAC"], status: "live", pays: "Live bid per call", billable: "90 s", note: "" },
   { id: "soleo", name: "Soleo", via: "TrackDrive RTB", trades: ["HVAC"], status: "limited", pays: "Live bid per call", billable: "—", note: "Rate-limits high volume; keep off marketplace sources." },
-  { id: "callscaler-sell", name: "CallScaler (as buyer)", via: "RTB ping · one-step", trades: ["HVAC", "Roofing", "Pest control", "Plumbing", "Water damage", "Bath"], status: "ready",
-    pays: "Live bid per call", billable: "Set per campaign", note: "Ready to connect: needs the CallScaler campaign endpoint + X-RTB-Secret (stored as a Cloudflare secret).",
-    spec: "POST https://…/api/v1/rtb/ping/<campaign-token> · header X-RTB-Secret · body caller, zip · reply accepted, bid, phone_number" },
+  { id: "callscaler-plumbing", name: "CallScaler · Plumbing", via: "TrackDrive RTB → CallScaler", trades: ["Plumbing"], status: "ready",
+    pays: "Live bid per call (test: Dallas $36.54)", billable: "Set per call (test: 132 s)", note: "Offer: Plumbing Pay Per Call Listing. Connected as a TrackDrive buyer that pings CallScaler; endpoint and secret stay in TrackDrive.",
+    spec: "POST caller + zip · header X-RTB-Secret · reply: accepted, bid, phone, min_duration_seconds, ttl 15 min" },
+  { id: "callscaler-more", name: "CallScaler · other trades", via: "RTB ping", trades: ["HVAC", "Roofing", "Pest control", "Water damage", "Bath"], status: "paused",
+    pays: "Live bid per call", billable: "Set per campaign", note: "Each trade needs its own CallScaler campaign endpoint." },
 ];
