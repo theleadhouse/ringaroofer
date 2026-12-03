@@ -1,6 +1,6 @@
 /**
  * Private lead dashboard data. Header "X-Admin-Key" must match ADMIN_PASS (or SBB_TEST_TOKEN).
- *   GET  /api/admin/leads?days=7&test=0|1|all&site=   overview, by day, by buyer, by source (with spend + margin), latest leads, buyer status
+ *   GET  /api/admin/leads?from=YYYY-MM-DD&to=YYYY-MM-DD (US Eastern, default today)&test=0|1|all&site=   overview, by day, by buyer, by source (with spend + margin), latest leads, buyer status
  *   GET  /api/admin/leads?id=<lead id>                one lead + every buyer attempt (exact request + raw response)
  *   POST /api/admin/leads {spend:{day,site,channel,amount}}   save ad spend (amount 0 deletes)
  */
@@ -9,6 +9,7 @@ import { BUYERS, loadModes } from "../../_lib/buyers.js";
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const r2 = (v) => Math.round((+v || 0) * 100) / 100;
 import { isAdmin } from "../../_lib/session.js";
+import { range } from "../../_lib/range.js";
 const authed = isAdmin;
 const CH = (src) => (/google/.test(src) ? "google" : /meta|facebook|fb|instagram/.test(src) ? "meta" : /bing|microsoft/.test(src) ? "bing" : /organic|direct/.test(src) ? "organic" : "other");
 
@@ -29,16 +30,15 @@ export async function onRequestGet({ request, env }) {
     }
     return J({ lead, attempts });
   }
-  const days = Math.min(Math.max(parseInt(u.searchParams.get("days") || "7", 10) || 7, 1), 365);
-  const since = Date.now() - days * 86400000, test = u.searchParams.get("test") || "all", site = u.searchParams.get("site") || "";
-  const where = ["l.ts > ?1"], args = [since];
+  const R = range(u), { since, until, days, off } = R, test = u.searchParams.get("test") || "all", site = u.searchParams.get("site") || "";
+  const where = ["l.ts >= ?1", "l.ts < ?2"], args = [since, until];
   if (test === "0" || test === "1") { where.push(`l.test = ?${args.length + 1}`); args.push(+test); }
   if (site) { where.push(`l.site = ?${args.length + 1}`); args.push(site); }
   const W = where.join(" AND ");
   const q = async (sql) => (await db.prepare(sql).bind(...args).all()).results;
   const tot = (await q(`SELECT COUNT(*) leads, SUM(l.ping_status<>'') pinged, SUM(l.ping_status='Match' OR l.ping_status='Matched') matched, SUM(l.sold) sold,
     SUM(l.revenue) revenue, SUM(l.payout) payouts, SUM(l.test) tests FROM leads l WHERE ${W}`))[0] || {};
-  const byDay = await q(`SELECT date(l.ts/1000,'unixepoch') day, COUNT(*) leads, SUM(l.sold) sold, SUM(l.revenue) revenue, SUM(l.payout) payouts FROM leads l WHERE ${W} GROUP BY day ORDER BY day DESC`);
+  const byDay = await q(`SELECT date(l.ts/1000 + ${off * 60},'unixepoch') day, COUNT(*) leads, SUM(l.sold) sold, SUM(l.revenue) revenue, SUM(l.payout) payouts FROM leads l WHERE ${W} GROUP BY day ORDER BY day DESC`);
   const bySourceRaw = await q(`SELECT l.site, l.source, l.publisher, COUNT(*) leads, SUM(l.sold) sold, SUM(l.revenue) revenue, SUM(l.payout) payouts FROM leads l WHERE ${W} GROUP BY l.site, l.source, l.publisher ORDER BY leads DESC`);
   const byBuyer = await q(`SELECT a.buyer, SUM(a.stage='ping') pings, SUM(a.stage='ping' AND a.status IN ('Match','Matched')) matched,
     AVG(CASE WHEN a.stage='ping' AND a.status IN ('Match','Matched') THEN a.price END) avg_bid, MAX(CASE WHEN a.stage='ping' THEN a.price END) max_bid,
@@ -46,8 +46,8 @@ export async function onRequestGet({ request, env }) {
     AVG(CASE WHEN a.stage='ping' THEN a.ms END) avg_ms FROM attempts a JOIN leads l ON l.id=a.lead_id WHERE ${W} GROUP BY a.buyer ORDER BY revenue DESC`);
   const buyerReasons = await q(`SELECT a.buyer, a.stage, a.error reason, COUNT(*) n FROM attempts a JOIN leads l ON l.id=a.lead_id WHERE ${W} AND a.error<>'' GROUP BY a.buyer, a.stage, a.error ORDER BY n DESC LIMIT 30`);
   const reasons = await q(`SELECT l.reason, COUNT(*) n FROM leads l WHERE ${W} AND l.sold=0 AND l.reason<>'' GROUP BY l.reason ORDER BY n DESC LIMIT 10`);
-  const sinceDay = new Date(since).toISOString().slice(0, 10);
-  const spend = (await db.prepare(`SELECT day, site, channel, amount, note FROM spend WHERE day >= ?1 ${site ? "AND site = ?2" : ""} ORDER BY day DESC, site`).bind(...(site ? [sinceDay, site] : [sinceDay])).all()).results;
+  const byHour = R.single ? await q(`SELECT CAST(strftime('%H', l.ts/1000 + ${off * 60}, 'unixepoch') AS INTEGER) hr, COUNT(*) leads, SUM(l.sold) sold, SUM(l.revenue) revenue FROM leads l WHERE ${W} GROUP BY hr ORDER BY hr`) : [];
+  const spend = (await db.prepare(`SELECT day, site, channel, amount, note FROM spend WHERE day >= ?1 AND day <= ?2 ${site ? "AND site = ?3" : ""} ORDER BY day DESC, site`).bind(...(site ? [R.from, R.to, site] : [R.from, R.to])).all()).results;
   // sources: our sites by channel (cost = ad spend), publishers (cost = payouts)
   const src = {};
   for (const r of bySourceRaw) {
@@ -64,7 +64,7 @@ export async function onRequestGet({ request, env }) {
   const sites = (await db.prepare("SELECT DISTINCT site FROM leads ORDER BY site").all()).results.map((r) => r.site);
   const totals = { ...tot, revenue: r2(tot.revenue), payouts: r2(tot.payouts), spend: r2(spendTotal) };
   totals.margin = r2(totals.revenue - totals.payouts - totals.spend);
-  return J({ days, test, site, sites, buyers, totals, byDay: byDay.map((d) => ({ ...d, revenue: r2(d.revenue) })),
+  return J({ days, from: R.from, to: R.to, single: R.single, byHour, test, site, sites, buyers, totals, byDay: byDay.map((d) => ({ ...d, revenue: r2(d.revenue) })),
     byBuyer: byBuyer.map((b) => ({ ...b, avg_bid: r2(b.avg_bid), max_bid: r2(b.max_bid), revenue: r2(b.revenue), avg_ms: Math.round(b.avg_ms || 0) })), buyerReasons, reasons, sources, spend, rows });
 }
 
