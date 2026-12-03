@@ -6,8 +6,8 @@
  * Calls land on traffic source 1122 tagged sub_id=csrl, so they can be filtered in TrackDrive.
  * Cloudflare settings (Pages -> Settings -> Variables and Secrets):
  *   CS_BRIDGE_KEY   (secret, required) CallScaler sends it as header X-Bridge-Key
- *   CS_MARGIN       dollars we keep per call (default 20)     CS_MARGIN_PCT  share we keep, e.g. 0.2 (default 0; the larger of the two is used)
- *   CS_MIN_BID      floor, CallScaler's HVAC minimum (default 50)   CS_MAX_BID  ceiling (default 200)
+ *   CS_MARGIN       dollars we keep per call, at least (default 15)     CS_MARGIN_PCT  share we keep, e.g. 0.2 (default 0; the larger of the two is used)
+ *   CS_MIN_BID      lowest bid we place (default 70; CallScaler HVAC minimum is 50)   CS_MAX_BID  highest bid (default 80)
  *   CS_BUYER_IDS    optional comma list of TrackDrive buyer ids allowed (e.g. only the eLocal buyers)
  *   CS_PAUSED       "1" rejects every ping (instant off switch)
  */
@@ -56,9 +56,9 @@ export async function onRequestPost({ request, env, params }) {
     if (!buyers.length) return no(r.status === 200 ? "no_buyer" : "trackdrive_error", { td: r.status });
     const best = buyers.sort((a, b) => b.offer_conversion_payout - a.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
     if (+best.current_conversion_duration > 90) return no("buyer_duration_over_90", { payout });
-    const keep = Math.max(num(env.CS_MARGIN, 20), payout * num(env.CS_MARGIN_PCT, 0));
-    const bid = Math.min(num(env.CS_MAX_BID, 200), Math.floor(payout - keep));
-    if (bid < num(env.CS_MIN_BID, 50)) return no("below_floor", { payout, bid });
+    const keep = Math.max(num(env.CS_MARGIN, 15), payout * num(env.CS_MARGIN_PCT, 0));
+    const bid = Math.min(num(env.CS_MAX_BID, 80), Math.floor(payout - keep));
+    if (bid < num(env.CS_MIN_BID, 70)) return no("below_floor", { payout, bid });
     log(env, "ping", { caller, zip, ref: d.ref_id, accepted: true, payout, bid, buyer: best.id, ping_id: best.ping_id, ms: Date.now() - t0 });
     return J({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id });
   }
