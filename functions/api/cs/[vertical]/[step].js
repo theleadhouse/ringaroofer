@@ -6,8 +6,10 @@
  * Calls land on traffic source 1122 tagged sub_id=csrl, so they can be filtered in TrackDrive.
  * Cloudflare settings (Pages -> Settings -> Variables and Secrets):
  *   CS_BRIDGE_KEY   (secret, required) CallScaler sends it as header X-Bridge-Key
- *   CS_MARGIN       dollars we keep per call, at least (default 15)     CS_MARGIN_PCT  share we keep, e.g. 0.2 (default 0; the larger of the two is used)
- *   CS_MIN_BID      lowest bid we place (default 70; CallScaler HVAC minimum is 50)   CS_MAX_BID  highest bid (default 80)
+ *   CS_MIN_PAYOUT   skip calls whose best buyer pays less (default 65)
+ *   CS_MARGIN_PCT   share of the payout we keep (default 0.30 = we bid 70%)   CS_MARGIN  but never keep less than this many dollars (default 15)
+ *   CS_MIN_BID      lowest bid (default 50 = CallScaler HVAC minimum)        CS_MAX_BID  highest bid (default 100)
+ *   CS_ZIP_FILTER   "1" = only ZIPs on the eLocal top-6,000 list (default off: nationwide)
  *   CS_BUYER_IDS    optional comma list of TrackDrive buyer ids allowed (e.g. only the eLocal buyers)
  *   CS_PAUSED       "1" rejects every ping (instant off switch)
  */
@@ -58,16 +60,17 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     if (env.CS_PAUSED === "1") return no("paused");
     if (!caller) return no("missing_caller");
     if (!/^\d{5}$/.test(zip)) return no("missing_zip");
-    if (cfg.zips && !cfg.zips.has(zip)) return no("zip_not_on_list");
+    if (env.CS_ZIP_FILTER === "1" && cfg.zips && !cfg.zips.has(zip)) return no("zip_not_on_list");   // off by default: nationwide, buyers decide
     const r = await td(`ping/${cfg.endpoint}`, { traffic_source_id: cfg.ts, caller_id: caller, zip, trackdrive_number: cfg.number, sub_id: cfg.sub });
     const allow = (env.CS_BUYER_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
     const buyers = (r.j.buyers || []).filter((b) => b.ping_id && +b.offer_conversion_payout > 0 && (!allow.length || allow.includes(String(b.id))));
     if (!buyers.length) return no(r.status === 200 ? "no_buyer" : "trackdrive_error", { td: r.status, resp: JSON.stringify(r.j).slice(0, 400) });
     const best = buyers.sort((a, b) => b.offer_conversion_payout - a.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
     if (+best.current_conversion_duration > 90) return no("buyer_duration_over_90", { payout });
-    const keep = Math.max(num(env.CS_MARGIN, 15), payout * num(env.CS_MARGIN_PCT, 0));
-    const bid = Math.min(num(env.CS_MAX_BID, 80), Math.floor(payout - keep));
-    if (bid < num(env.CS_MIN_BID, 70)) return no("below_floor", { payout, bid });
+    if (payout < num(env.CS_MIN_PAYOUT, 65)) return no("payout_under_min", { payout });
+    const keep = Math.max(num(env.CS_MARGIN, 15), payout * num(env.CS_MARGIN_PCT, 0.30));   // we keep 30% (bid 70% of payout), never under $15
+    const bid = Math.min(num(env.CS_MAX_BID, 100), Math.floor(payout - keep));
+    if (bid < num(env.CS_MIN_BID, 50)) return no("below_floor", { payout, bid });
     L("ping", { caller, zip, ref: d.ref_id, accepted: true, payout, bid, buyer: best.id, ping_id: best.ping_id, ms: Date.now() - t0 });
     return J({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id });
   }
@@ -97,7 +100,7 @@ export async function onRequestGet({ request, env, params }) {
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const et = (ts) => new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const money = (v) => (v == null ? "" : "$" + (+v).toFixed(2));
-  const WHY = { zip_not_on_list: "ZIP not in our top-6,000 list", below_floor: "buyer pays under $85, bid would be under $70", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s" };
+  const WHY = { zip_not_on_list: "ZIP not in our top-6,000 list", below_floor: "70% of payout is under CallScaler\u2019s $50 minimum", payout_under_min: "best buyer pays under $65", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s" };
   const tr = rows.map((r) => `<tr class="${r.accepted ? "ok" : "no"}"><td>${et(r.ts)}</td><td>${r.step}</td><td>${esc(r.zip)}</td><td>…${esc(String(r.caller).slice(-4))}</td><td>${r.accepted ? "✔" : "✘"}</td><td>${esc(r.accepted ? "" : WHY[r.reason] || r.reason)}</td><td>${money(r.payout)}</td><td>${money(r.bid)}</td><td>${r.payout != null && r.bid != null ? money(r.payout - r.bid) : ""}</td><td>${r.ms ?? ""}</td></tr>`).join("");
   const sum = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li><b>${n}</b> ${esc(k === "bid placed" ? "bid placed" : WHY[k] || k)}</li>`).join("");
   const html = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>CallScaler ${esc(params.vertical)} bridge</title>
