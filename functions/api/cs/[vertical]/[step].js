@@ -57,6 +57,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
   const t0 = Date.now(), W = (p) => (waitUntil ? waitUntil(p) : p), L = (k, row) => W(log(env, k, { vertical: params.vertical, ...row }));
 
   if (params.step === "ping") {
+    // Whole flow inside waitUntil: a CallScaler hang-up (~1 s) never cuts the pricing or the log short.
+    const main = (async () => {
     L("in", { caller, zip, ref: d.ref_id });
     // CallScaler gives each ping ~1 s, then re-sends the same call. TrackDrive + eLocal can take 1-3 s.
     // So: price each caller+ZIP ONCE, keep working after CallScaler hangs up (waitUntil), store the answer,
@@ -110,6 +112,9 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     });
     W(work);   // keeps running even if CallScaler stops waiting
     return J(await work);
+      })();
+    W(main);
+    return main;
   }
 
   if (params.step === "accept") {
