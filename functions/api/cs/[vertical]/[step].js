@@ -9,6 +9,7 @@
  *   CS_MIN_PAYOUT   skip calls whose best buyer pays less (default 55)
  *   CS_MARGIN_PCT   share of the payout we keep (default 0.10 = we bid 90%, lifted to CS_MIN_BID)   CS_MARGIN  never keep less than this (default 5)
  *   CS_MIN_BID      lowest bid (default 50 = CallScaler HVAC minimum)        CS_MAX_BID  highest bid (default 130)
+ *   CS_LONG_SHARE   share of payout we bid when the buyer pays only after more than 90 s (default 0.70)
  *   CS_ZIP_FILTER   "1" = only ZIPs on the eLocal top-6,000 list (default off: nationwide)
  *   CS_BUYER_IDS    optional comma list of TrackDrive buyer ids allowed (e.g. only the eLocal buyers)
  *   CS_PAUSED       "1" rejects every ping (instant off switch)
@@ -56,7 +57,33 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
   const t0 = Date.now(), W = (p) => (waitUntil ? waitUntil(p) : p), L = (k, row) => W(log(env, k, { vertical: params.vertical, ...row }));
 
   if (params.step === "ping") {
-    const no = (reason, extra = {}) => { L("ping", { caller, zip, ref: d.ref_id, accepted: false, reason, ms: Date.now() - t0, ...extra }); return J({ accepted: false, bid: 0, reason }); };
+    L("in", { caller, zip, ref: d.ref_id });   // arrival marker (survives if the caller hangs up on us)
+    // One answer per caller+ZIP: CallScaler can send the same call twice at once (retries / several sources).
+    // TrackDrive answers the second copy "duplicate_ping", so the copy waits for the first one's answer instead.
+    const db = env.LEADS_DB, key = `${params.vertical}|${caller}|${zip}`;
+    let first = true;
+    if (db && caller) {
+      try {
+        await db.prepare("CREATE TABLE IF NOT EXISTS cs_inflight (k TEXT PRIMARY KEY, ts INTEGER, resp TEXT)").run();
+        const ins = await db.prepare("INSERT OR IGNORE INTO cs_inflight (k, ts, resp) VALUES (?1, ?2, NULL)").bind(key, t0).run();
+        if (!ins.meta.changes) {
+          const row = await db.prepare("SELECT ts, resp FROM cs_inflight WHERE k=?1").bind(key).first();
+          if (row && t0 - row.ts > 120000) { await db.prepare("UPDATE cs_inflight SET ts=?2, resp=NULL WHERE k=?1").bind(key, t0).run(); }
+          else {
+            first = false;
+            for (let i = 0; i < 24; i++) {
+              const r2 = row && row.resp ? row : await db.prepare("SELECT resp FROM cs_inflight WHERE k=?1").bind(key).first();
+              if (r2 && r2.resp) { const o = JSON.parse(r2.resp); L("ping", { caller, zip, ref: d.ref_id, accepted: o.accepted, reason: "shared", payout: o._payout, bid: o.bid, ping_id: o.request_id, ms: Date.now() - t0 }); delete o._payout; return J(o); }
+              await new Promise((res) => setTimeout(res, 250));
+            }
+            return J({ accepted: false, bid: 0, reason: "in_flight" });
+          }
+        }
+        if (Math.random() < 0.02) W(db.prepare("DELETE FROM cs_inflight WHERE ts < ?1").bind(t0 - 3600000).run());
+      } catch {}
+    }
+    const keep = async (o, payout) => { if (db && caller) { try { await db.prepare("UPDATE cs_inflight SET resp=?2 WHERE k=?1").bind(key, JSON.stringify({ ...o, _payout: payout ?? null })).run(); } catch {} } return J(o); };
+    const no = (reason, extra = {}) => { L("ping", { caller, zip, ref: d.ref_id, accepted: false, reason, ms: Date.now() - t0, ...extra }); return keep({ accepted: false, bid: 0, reason }, extra.payout); };
     if (env.CS_PAUSED === "1") return no("paused");
     if (!caller) return no("missing_caller");
     if (!/^\d{5}$/.test(zip)) return no("missing_zip");
@@ -66,13 +93,14 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     const buyers = (r.j.buyers || []).filter((b) => b.ping_id && +b.offer_conversion_payout > 0 && (!allow.length || allow.includes(String(b.id))));
     if (!buyers.length) return no(r.status === 200 ? "no_buyer" : "trackdrive_error", { td: r.status, resp: JSON.stringify(r.j).slice(0, 400) });
     const best = buyers.sort((a, b) => b.offer_conversion_payout - a.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
-    if (+best.current_conversion_duration > 90) return no("buyer_duration_over_90", { payout });
+    // CallScaler bills us at 90 s. A buyer that only pays after longer (eLocal: 130 s) is worth less to us: bid a smaller share.
+    const long = +best.current_conversion_duration > 90;
     if (payout < num(env.CS_MIN_PAYOUT, 55)) return no("payout_under_min", { payout });
     // bid 70% of the payout, lifted to CallScaler's $50 minimum, capped at $100; always keep at least CS_MARGIN ($10)
-    const bid = Math.min(num(env.CS_MAX_BID, 130), Math.max(num(env.CS_MIN_BID, 50), Math.floor(payout * (1 - num(env.CS_MARGIN_PCT, 0.10)))));
+    const bid = Math.min(num(env.CS_MAX_BID, 130), Math.max(num(env.CS_MIN_BID, 50), Math.floor(payout * (long ? num(env.CS_LONG_SHARE, 0.70) : 1 - num(env.CS_MARGIN_PCT, 0.10)))));
     if (payout - bid < num(env.CS_MARGIN, 5)) return no("below_floor", { payout, bid });
     L("ping", { caller, zip, ref: d.ref_id, accepted: true, payout, bid, buyer: best.id, ping_id: best.ping_id, ms: Date.now() - t0 });
-    return J({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id });
+    return keep({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id }, payout);
   }
 
   if (params.step === "accept") {
