@@ -1,0 +1,19 @@
+/** The call network as the console shows it: where calls come from, who buys them, how they are routed.
+ *  Plain config so a new source or buyer is one entry here (secrets stay in Cloudflare). */
+export const SOURCES = [
+  { id: "callscaler-buy", name: "CallScaler Marketplace", kind: "Marketplace", role: "We buy calls", trades: ["HVAC"], status: "live",
+    path: "CallScaler pings our bridge → priced live by TrackDrive buyers → won calls land on TrackDrive source 1122 (sub ID csrl)",
+    hours: "Mon–Fri · Eastern", note: "CallScaler bills at 90 s connected." },
+  { id: "own-sites", name: "Our sites", kind: "Owned", role: "Calls from our own websites and ads", trades: ["HVAC", "Plumbing", "Pest control", "Roofing", "Water damage", "Bath", "Gutters", "Fire"], status: "live",
+    path: "Site phone numbers → TrackDrive offers by trade", hours: "Buyer hours", note: "Google/Bing ads run per site." },
+  { id: "partners", name: "Partner sources", kind: "Partners", role: "Calls sent by partner networks", trades: ["HVAC", "Pest control", "Plumbing", "Roofing"], status: "live",
+    path: "Partners ping TrackDrive → same buyer auction", hours: "Buyer hours", note: "Each partner is its own TrackDrive traffic source." },
+];
+export const BUYERS = [
+  { id: "elocal", name: "eLocal", via: "TrackDrive RTB", trades: ["HVAC"], status: "live", pays: "Revenue share of the live top bid", billable: "130 s", note: "Ping needs caller_id to avoid eLocal duplicate replies." },
+  { id: "networx", name: "Networx", via: "TrackDrive RTB", trades: ["HVAC"], status: "live", pays: "Live bid per call", billable: "90 s", note: "" },
+  { id: "soleo", name: "Soleo", via: "TrackDrive RTB", trades: ["HVAC"], status: "limited", pays: "Live bid per call", billable: "—", note: "Rate-limits high volume; keep off marketplace sources." },
+  { id: "callscaler-sell", name: "CallScaler (as buyer)", via: "RTB ping · one-step", trades: ["HVAC", "Roofing", "Pest control", "Plumbing", "Water damage", "Bath"], status: "ready",
+    pays: "Live bid per call", billable: "Set per campaign", note: "Ready to connect: needs the CallScaler campaign endpoint + X-RTB-Secret (stored as a Cloudflare secret).",
+    spec: "POST https://…/api/v1/rtb/ping/<campaign-token> · header X-RTB-Secret · body caller, zip · reply accepted, bid, phone_number" },
+];

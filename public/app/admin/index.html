@@ -61,6 +61,39 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-
 .form-grid input,.form-grid select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:500;color:var(--ink)}
 @media(max-width:980px){.form-grid{grid-template-columns:1fr}}
 .form-row{display:flex;gap:8px;flex-wrap:wrap}.form-row input,.form-row select{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+/* ===== Console v2 theme ===== */
+:root{--sig:#2E6BFF}body{background:#F5F7FB}
+.side{background:linear-gradient(180deg,#0B1B3F,#0A1530)!important;color:#C9D3EA;overflow-y:auto;scrollbar-width:thin}@media(min-width:981px){.side .nav{flex:1 0 auto}}
+.nav .tab,.nav a{gap:11px!important;font-weight:500!important;font-size:14px!important;padding:9px 12px!important;color:#C9D3EA!important}
+.nav .tab svg,.nav a svg{flex:none;opacity:.8}
+.nav .on{background:linear-gradient(90deg,rgba(46,107,255,.35),rgba(46,107,255,.08))!important;box-shadow:inset 3px 0 0 #5B8CFF!important}
+.nav .sec{font:600 11px Geist,sans-serif!important;letter-spacing:.1em!important;color:#7D8FB8!important;padding:16px 12px 6px!important}
+.topbar{background:rgba(255,255,255,.88)!important;border-bottom:1px solid #E6EAF2!important}
+.filters select,.filters button,.filters input{border:1px solid #DCE2EE!important;border-radius:10px!important;background:#fff}
+#qk{font-weight:700;color:#5E6B85}
+.card,.kpi{border-color:#E6EAF2!important;border-radius:16px!important;box-shadow:0 1px 2px rgba(11,27,63,.04)}
+.kpi.hero{background:radial-gradient(80% 140% at 100% 0%,rgba(46,107,255,.6),transparent 60%),radial-gradient(70% 140% at 0% 100%,rgba(20,184,140,.35),transparent 60%),#0B1B3F!important}
+.hello{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 14px}.hello h2{font-size:26px;letter-spacing:-.03em;margin:0}.hello p{margin:4px 0 0}
+.lead2{color:var(--ink2);margin:0 0 14px;max-width:760px}
+.ncards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.nc{background:#fff;border:1px solid #E6EAF2;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.nc-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.nc h3{margin:2px 0 0;font-size:18px;letter-spacing:-.02em}
+.kind{font-size:12px;font-weight:600;color:#2E6BFF;text-transform:uppercase;letter-spacing:.06em}
+.nc .path{font-size:13.5px;background:#F5F7FB;border-radius:10px;padding:10px 12px;margin:0}.nc p{margin:0}
+.nc.add{border-style:dashed;justify-content:center;align-items:flex-start;background:transparent}
+.chips2{display:flex;flex-wrap:wrap;gap:6px}.chips2 span{font-size:12px;background:#EEF3FF;color:#1E40AF;border-radius:999px;padding:3px 9px}
+.nstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.nstat div{background:#F5F7FB;border-radius:10px;padding:8px 10px}.nstat b{display:block;font-size:20px}.nstat span{font-size:12px;color:var(--ink2)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}.kv span{color:var(--ink2)}.kv.big{font-size:16px;gap:10px 18px}.kv.big b{font-size:20px}
+.spec{font-size:12px!important;background:#0B1B3F!important;margin:0!important}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;gap:10px;align-items:center;background:#fff;border:1px solid #E6EAF2;border-radius:16px;padding:18px;overflow:auto}
+.fcol h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink2)}.fn{background:#F5F7FB;border:1px solid #E6EAF2;border-radius:10px;padding:9px 11px;margin-bottom:6px;font-weight:600;font-size:14px}
+.fn small{display:block;font-weight:400;color:var(--ink2);font-size:12px}.fn.dim{opacity:.55}.fn.hot{background:#0B1B3F;color:#fff;border:0}.fn.hot small{color:#AFC0E8}.farr{color:#9AA6C0;font-size:22px}
+.feed{list-style:none;margin:0;padding:0}.feed li{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid #EEF1F6;font-size:14px}.feed time{color:var(--ink2);font-size:13px}
+.fdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}.fdot.call{background:#2E6BFF}.fdot.won{background:#14B88C}.fdot.lead{background:#7C3AED}
+.qk{position:fixed;inset:0;background:rgba(11,27,63,.35);backdrop-filter:blur(3px);z-index:50;display:flex;justify-content:center;padding-top:12vh}.qk[hidden]{display:none}
+.qk-in{width:min(560px,92vw);background:#fff;border-radius:16px;box-shadow:0 30px 80px rgba(11,27,63,.3);overflow:hidden}.qk-in input{width:100%;border:0;border-bottom:1px solid #E6EAF2;padding:16px 18px;font:500 16px Geist,sans-serif;outline:0}
+#qkl{max-height:50vh;overflow:auto;padding:6px}#qkl button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:10px;font:500 14.5px Geist,sans-serif;cursor:pointer}#qkl button:hover,#qkl button.on{background:#EEF3FF}
+@media(max-width:980px){.flow{grid-template-columns:1fr}.farr{transform:rotate(90deg);justify-self:center}.feed li{grid-template-columns:1fr}.nav .tab span,.nav a span{display:inline}}
 .rng{display:inline-flex;align-items:center;gap:6px}.rng[hidden]{display:none}body.oncalls #test,body.oncalls #site{display:none}.rng input{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card)}
 .legend{display:flex;gap:14px;font-size:12.5px;color:var(--ink2);margin:-4px 0 8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bars2{display:flex;align-items:flex-end;gap:4px;height:180px;padding-top:8px}.bars2 .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
@@ -76,28 +109,22 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-
 <aside class="side">
  <a class="brand" href="/app/admin/"><svg width="28" height="28" viewBox="0 0 32 32" class="mk" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-opacity=".35"/><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-opacity=".55"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/><path d="M16 16 L28 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span><b>HomeProRadar</b><i>Console</i></span></a>
  <nav class="nav" id="tabs">
-  <span class="sec">Exchange</span>
-  <button class="tab on" data-t="overview">Overview</button><button class="tab" data-t="leads">Leads</button><button class="tab" data-t="buyers">Buyers</button><button class="tab" data-t="pubs">Publishers</button>
-  <span class="sec">Calls</span>
-  <button class="tab" data-t="calls">Calls overview</button><button class="tab" data-t="calllog">Call log</button>
-  <span class="sec">Money</span>
-  <button class="tab" data-t="sources">Sources &amp; margin</button><button class="tab" data-t="money">Money</button>
-  <span class="sec">Account</span>
-  <button class="tab" data-t="team">Team &amp; logins</button><button class="tab" data-t="help">How to use</button><a href="/app/docs/">API docs</a><a href="/app/sandbox/">Sandbox</a>
+<button class="tab on" data-t="home"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Today</span></button><span class="sec">Calls</span><button class="tab" data-t="calls"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Overview</span></button><button class="tab" data-t="calllog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Call log</span></button><button class="tab" data-t="csrc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg><span>Sources</span></button><button class="tab" data-t="cbuy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9M7 14l5-5 5 5"/><path d="M5 3h14"/></svg><span>Buyers</span></button><button class="tab" data-t="croute"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.5"/></svg><span>Routing</span></button><span class="sec">Leads</span><button class="tab" data-t="overview"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg><span>Overview</span></button><button class="tab" data-t="leads"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Leads</span></button><button class="tab" data-t="buyers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5a3 2 0 0 0-3-1.5h-.5a2.3 2.3 0 0 0 0 4.6h1a2.3 2.3 0 0 1 0 4.6h-.5a3 2 0 0 1-3-1.5M12 6.5v1.5M12 16v1.5"/></svg><span>Buyers</span></button><button class="tab" data-t="pubs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><span>Publishers</span></button><span class="sec">Money</span><button class="tab" data-t="sources"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><span>Sources &amp; margin</span></button><button class="tab" data-t="money"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg><span>Money</span></button><span class="sec">Account</span><button class="tab" data-t="team"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Team &amp; logins</span></button><button class="tab" data-t="help"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg><span>How to use</span></button><a href="/app/docs/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><span>API docs</span></a><a href="/app/sandbox/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/></svg><span>Sandbox</span></a>
  </nav>
  <div class="who"><span>Signed in as</span><b id="whoami">…</b><button id="signout">Sign out</button></div>
 </aside>
 <div class="mainw">
-<div class="topbar"><h1 id="ptitle">Overview</h1><span class="live"><i></i>Live</span>
+<div class="topbar"><h1 id="ptitle">Today</h1><span class="live"><i></i>Live</span>
  <div class="filters" id="filters">
   <select id="days" title="Dates are US Eastern"><option value="today" selected>Today</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option><option value="90">Last 90 days</option><option value="custom">Custom range…</option></select>
   <span class="rng" id="rng" hidden><input type="date" id="from" aria-label="From"><span>→</span><input type="date" id="to" aria-label="To"></span>
   <select id="test"><option value="all">Live + test</option><option value="0">Live only</option><option value="1">Test only</option></select>
   <select id="site"><option value="">All sites</option></select>
-  <button id="reload" title="Refresh">↻ Refresh</button></div></div>
+  <button id="reload" title="Refresh">↻ Refresh</button><button id="qk" title="Jump to (⌘K)">⌘K</button></div></div>
+<div class="qk" id="qkp" hidden><div class="qk-in"><input id="qki" placeholder="Jump to… (calls, buyers, leads, money)"><div id="qkl"></div></div></div>
 <main class="wrap">
 <div id="warn" class="note" hidden></div>
-<section class="panel on" id="p-overview">
+<section class="panel" id="p-overview">
  <div id="testnote" class="note" hidden></div>
  <div class="grid g4" id="kpis"></div>
  <div class="mini" id="mini"></div>
@@ -158,6 +185,21 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-
  <div class="card" style="margin-top:14px"><h2>Logins</h2><div class="scroll" style="max-height:420px"><table id="users"></table></div></div>
  <div class="card" style="margin-top:14px"><h2>Security log <small>sign-ins, invites, key changes</small></h2><div class="scroll" style="max-height:360px"><table id="audit"></table></div></div>
 </section>
+<section class="panel on" id="p-home">
+ <div class="hello"><div><h2 id="hgreet">Today</h2><p id="hsub" class="muted">Calls and leads across the network.</p></div><div class="hstat" id="hstat"></div></div>
+ <div class="grid g4" id="hk"></div>
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card"><h2>Calls <small><a href="#" data-go="calls">Open calls →</a></small></h2><div class="bars2" id="hcalls"></div><div class="legend" style="margin-top:8px"><span><i class="c-p"></i>Offered</span><span><i class="c-b"></i>We bid</span><span><i class="c-w"></i>Won</span></div></div>
+  <div class="card"><h2>Leads <small><a href="#" data-go="overview">Open leads →</a></small></h2><div id="hleads"></div></div>
+ </div>
+ <div class="card" style="margin-top:14px"><h2>Live feed <small>newest first · US Eastern</small></h2><div id="hfeed"></div></div>
+</section>
+
+<section class="panel" id="p-csrc"><p class="lead2">Where calls come from. Every source runs through the same checks and the same buyer auction.</p><div class="ncards" id="srcs"></div></section>
+<section class="panel" id="p-cbuy"><p class="lead2">Who takes our calls. Prices are live per call; a buyer only gets calls it bids on.</p><div class="ncards" id="buys"></div></section>
+<section class="panel" id="p-croute"><p class="lead2">How a call moves from a source to a buyer, and the rules applied on the way.</p>
+ <div class="flow" id="flow"></div><div class="card" style="margin-top:14px"><h2>Rules in force <small>CallScaler marketplace buying</small></h2><div id="frules"></div></div></section>
+
 <section class="panel" id="p-calls">
  <div class="card" style="margin-bottom:14px"><h2>CallScaler HVAC · buying calls through the bridge <small id="cslast"></small></h2><div class="rules" id="csrules"></div>
   <p class="muted small" style="margin:10px 0 0">Every call CallScaler offers us is priced live by our TrackDrive buyers (eLocal, Networx, Soleo). We bid a share of the best payout and hand won calls to TrackDrive on source 1122, sub ID <b>csrl</b>. Connected and billed results show in TrackDrive and CallScaler.</p></div>
@@ -196,15 +238,15 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-
 <script>
 (function(){
 "use strict";
-var K="",D=null,TAB="overview",$=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
+var K="",D=null,TAB="home",$=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
 function esc(x){return String(x==null?"":x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function money(v){v=+v||0;return (v<0?"-$":"$")+Math.abs(v).toFixed(2)}
 function pct(a,b){return b?Math.round(a/b*100)+"%":"–"}
 function when(ts){return new Date(ts).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
 function api(p,o){o=o||{};o.credentials="same-origin";o.headers=Object.assign({"Content-Type":"application/json"},o.headers||{});return fetch(p,o).then(function(r){if(r.status===401){location.href="/app/";throw {error:"signed out"}}return r.json().then(function(j){if(!r.ok){j.status=r.status;throw j}return j})})}
 function st(s){if(!s)return '<span class="pill">–</span>';if(/^(Match|Matched)$/i.test(s))return '<span class="pill blue">Match</span>';if(/^(Accepted|success)$/i.test(s))return '<span class="pill ok">Accepted</span>';if(/skip/i.test(s))return '<span class="pill">Skipped</span>';return '<span class="pill bad">'+esc(s)+'</span>'}
-var TITLES={calls:"Calls overview",calllog:"Call log",overview:"Overview",leads:"Leads",buyers:"Buyers",pubs:"Publishers",sources:"Sources & margin",money:"Money",team:"Team & logins",help:"How to use"};
-function show(t){TAB=t;$("#ptitle").textContent=TITLES[t]||"";if(t==="team")loadTeam();document.body.classList.toggle("oncalls",t==="calls"||t==="calllog");if((t==="calls"||t==="calllog")&&!CD)loadCalls();$$(".tab").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-t")===t)});$$(".panel").forEach(function(p){p.classList.toggle("on",p.id==="p-"+t)});window.scrollTo(0,0)}
+var TITLES={home:"Today",csrc:"Call sources",cbuy:"Call buyers",croute:"Call routing",calls:"Calls",calllog:"Call log",overview:"Leads overview",leads:"Leads",buyers:"Buyers",pubs:"Publishers",sources:"Sources & margin",money:"Money",team:"Team & logins",help:"How to use"};
+function show(t){TAB=t;$("#ptitle").textContent=TITLES[t]||"";if(t==="team")loadTeam();document.body.classList.toggle("oncalls",/^(calls|calllog|csrc|cbuy|croute)$/.test(t));if(/^(calls|calllog|csrc|cbuy|croute|home)$/.test(t)&&!CD)loadCalls();else if(CD)renderCalls();if(t==="home")renderHome();$$(".tab").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-t")===t)});$$(".panel").forEach(function(p){p.classList.toggle("on",p.id==="p-"+t)});window.scrollTo(0,0)}
 $("#tabs").addEventListener("click",function(e){var b=e.target.closest(".tab");if(b)show(b.getAttribute("data-t"))});
 document.addEventListener("click",function(e){var a=e.target.closest("[data-go]");if(a){e.preventDefault();show(a.getAttribute("data-go"))}});
 var SET=null;
@@ -269,7 +311,32 @@ function renderCalls(){var j=CD,t=j.totals||{},R=j.rules||{};
   $("#cbands").innerHTML=(j.bands||[]).map(function(b){return '<div class="hbar"><span>'+esc(b.band)+'</span><span class="t"><i style="width:'+Math.round(b.n/bm*100)+'%"></i></span><b class="n">'+b.n+'</b></div>'}).join("")+'<p class="muted small" style="margin:8px 0 0">Best buyer payout on calls TrackDrive priced. We buy at '+money(R.min_payout)+'+.</p>';
   $("#czips").innerHTML=(j.zips||[]).length?'<table><tr><th>ZIP</th><th class="n">Offered</th><th class="n">Priced</th><th class="n">Best payout</th><th class="n">We bid</th></tr>'+j.zips.map(function(z){return '<tr><td>'+esc(z.zip)+'</td><td class="n">'+z.pings+'</td><td class="n">'+z.priced+'</td><td class="n">'+(z.best?money(z.best):"–")+'</td><td class="n">'+z.bids+'</td></tr>'}).join("")+'</table>':'<div class="empty">Nothing yet.</div>';
   $("#cwon").innerHTML=(j.won||[]).length?'<table><tr><th>Time (ET)</th><th>ZIP</th><th>Caller</th><th class="n">Buyer pays</th><th class="n">We pay</th><th class="n">Margin</th></tr>'+j.won.map(function(w){return '<tr><td>'+etTime(w.ts)+'</td><td>'+esc(w.zip)+'</td><td>…'+esc(w.caller)+'</td><td class="n">'+money(w.payout)+'</td><td class="n">'+money(w.bid)+'</td><td class="n pos"><b>'+money((w.payout||0)-(w.bid||0))+'</b></td></tr>'}).join("")+'</table>':'<div class="empty">No calls won yet in these dates. Check them in TrackDrive with sub ID csrl once they come in.</div>';
-  renderCallLog()}
+  renderCallLog();renderNet();renderHome()}
+var ST={live:'<span class="pill ok">Live</span>',limited:'<span class="pill warn">Limited</span>',ready:'<span class="pill blue">Ready to connect</span>',paused:'<span class="pill">Paused</span>'};
+function renderNet(){if(!CD||!CD.network)return;var N=CD.network,t=CD.totals||{},R=CD.rules||{};
+  $("#srcs").innerHTML=N.sources.map(function(x){var live=x.id==="callscaler-buy";return '<div class="nc"><div class="nc-h"><div><span class="kind">'+esc(x.kind)+'</span><h3>'+esc(x.name)+'</h3></div>'+(ST[x.status]||"")+'</div><p class="muted">'+esc(x.role)+'</p>'+
+   (live?'<div class="nstat"><div><b>'+(t.pings||0)+'</b><span>offered</span></div><div><b>'+(t.bids||0)+'</b><span>we bid</span></div><div><b>'+(t.won||0)+'</b><span>won</span></div></div>':'')+
+   '<div class="chips2">'+x.trades.map(function(q){return '<span>'+esc(q)+'</span>'}).join("")+'</div><p class="path">'+esc(x.path)+'</p><p class="muted small">'+esc(x.hours)+(x.note?' · '+esc(x.note):'')+'</p></div>'}).join("")+
+   '<div class="nc add"><b>+ Add a call source</b><p class="muted small">New marketplaces, partners or sites plug into the same checks and auction. Send the source’s details and it is added here.</p></div>';
+  $("#buys").innerHTML=N.buyers.map(function(x){return '<div class="nc"><div class="nc-h"><div><span class="kind">'+esc(x.via)+'</span><h3>'+esc(x.name)+'</h3></div>'+(ST[x.status]||"")+'</div>'+
+   '<div class="kv"><span>Pays</span><b>'+esc(x.pays)+'</b><span>Billable after</span><b>'+esc(x.billable)+'</b></div><div class="chips2">'+x.trades.map(function(q){return '<span>'+esc(q)+'</span>'}).join("")+'</div>'+
+   (x.note?'<p class="muted small">'+esc(x.note)+'</p>':'')+(x.spec?'<pre class="spec">'+esc(x.spec)+'</pre>':'')+'</div>'}).join("");
+  var src=N.sources.map(function(x){return '<div class="fn">'+esc(x.name)+'<small>'+esc(x.kind)+'</small></div>'}).join(""),buy=N.buyers.map(function(x){return '<div class="fn'+(x.status!=="live"?" dim":"")+'">'+esc(x.name)+'<small>'+esc(x.via)+'</small></div>'}).join("");
+  $("#flow").innerHTML='<div class="fcol"><h4>Sources</h4>'+src+'</div><div class="farr">→</div><div class="fcol mid"><h4>Checks</h4><div class="fn">Consent &amp; opt-outs</div><div class="fn">Duplicates</div><div class="fn">Hours &amp; ZIP coverage</div></div><div class="farr">→</div><div class="fcol mid"><h4>Auction</h4><div class="fn hot">Live price from every buyer<small>best payout wins</small></div></div><div class="farr">→</div><div class="fcol"><h4>Buyers</h4>'+buy+'</div>';
+  $("#frules").innerHTML='<div class="rules">'+(R.paused?'<span><b>Bridge paused</b></span>':'<span><b>● Bridge on</b></span>')+'<span>Buy if best buyer pays ≥ <b>'+money(R.min_payout)+'</b></span><span>Bid <b>'+Math.round(R.share*100)+'%</b> of payout</span><span>Bid range <b>'+money(R.min_bid)+'–'+money(R.max_bid)+'</b></span><span>Keep ≥ <b>'+money(R.margin)+'</b></span><span>Buyers billing after 90 s: lower share</span><span>'+(R.zip_filter?'ZIP list on':'Nationwide')+'</span></div><p class="muted small" style="margin:10px 0 0">Rules are set on the bridge. Ask to change any of them; it takes effect within a minute.</p>'}
+function renderHome(){var t=(CD&&CD.totals)||{},L=(D&&D.totals)||{};var h=new Date().toLocaleString("en-US",{timeZone:"America/New_York",hour:"numeric",hour12:false});
+  $("#hgreet").textContent=(+h<12?"Good morning":+h<18?"Good afternoon":"Good evening");
+  $("#hsub").textContent=(D?(D.from===D.to?D.from:D.from+" → "+D.to):"")+" · US Eastern";
+  $("#hstat").innerHTML='<span class="live"><i></i>'+(t.last?"Last call ping "+etTime(t.last):"Waiting for calls")+'</span>';
+  $("#hk").innerHTML='<div class="kpi hero"><div class="v">'+(t.pings||0)+'</div><div class="l">Calls offered</div><div class="s">'+(t.bids||0)+' bid · '+(t.won||0)+' won</div></div>'+
+   '<div class="kpi"><div class="v">'+(L.leads||0)+'</div><div class="l">Leads</div><div class="s">'+(L.sold||0)+' sold</div></div>'+
+   '<div class="kpi"><div class="v pos">'+money((L.revenue||0)+(t.revenue||0))+'</div><div class="l">Money in</div><div class="s">leads + calls won</div></div>'+
+   '<div class="kpi"><div class="v '+(((L.margin||0)+(t.margin||0))>=0?"pos":"neg")+'">'+money((L.margin||0)+(t.margin||0))+'</div><div class="l">Margin</div><div class="s">after costs</div></div>';
+  if(CD){var S=CD.series||[],mx=Math.max.apply(null,S.map(function(s){return s.pings}).concat([1]));$("#hcalls").innerHTML=S.map(function(s){var hh=function(n){return Math.round(n/mx*150)};var lab=CD.single?((s.k%12)||12)+(s.k<12?"a":"p"):String(s.k).slice(5);return '<div class="col" title="'+s.pings+' offered"><div class="stk" style="height:'+Math.max(2,hh(s.pings))+'px"><i class="c-w" style="height:'+hh(s.won)+'px"></i><i class="c-b" style="height:'+hh(Math.max(0,s.bids-s.won))+'px"></i><i class="c-p" style="flex:1"></i></div><small>'+(CD.single&&s.k%3?"":lab)+'</small></div>'}).join("")}
+  if(D){$("#hleads").innerHTML='<div class="kv big"><span>Leads</span><b>'+(L.leads||0)+'</b><span>Sold</span><b>'+(L.sold||0)+' <small class="muted">'+pct(L.sold,L.leads)+'</small></b><span>Money in</span><b class="pos">'+money(L.revenue)+'</b><span>Test leads</span><b>'+(L.tests||0)+'</b></div>'}
+  var ev=[];(CD&&CD.latest||[]).forEach(function(r){if(r.step==="ping"&&(r.accepted||r.payout!=null))ev.push({ts:r.ts,h:'<span class="fdot call"></span><b>Call</b> · ZIP '+esc(r.zip)+' · '+(r.accepted?'we bid <b>'+money(r.bid)+'</b> on '+money(r.payout):esc(WHY[r.reason]||r.reason)+(r.payout!=null?' ('+money(r.payout)+')':''))});if(r.step==="accept")ev.push({ts:r.ts,h:'<span class="fdot won"></span><b>Call won</b> · ZIP '+esc(r.zip)})});
+  (D&&D.rows||[]).slice(0,20).forEach(function(r){ev.push({ts:r.ts,h:'<span class="fdot lead"></span><b>Lead</b> · '+esc(r.vertical||"")+' · '+esc(r.city||r.zip||"")+' · '+(r.sold?'sold '+money(r.revenue):'not sold')})});
+  ev.sort(function(a,b){return b.ts-a.ts});$("#hfeed").innerHTML=ev.length?'<ul class="feed">'+ev.slice(0,25).map(function(e){return '<li><time>'+etTime(e.ts)+'</time><div>'+e.h+'</div></li>'}).join("")+'</ul>':'<div class="empty">Nothing yet in these dates.</div>'}
 function renderCallLog(){if(!CD)return;var q=$("#csearch").value.trim(),f=$("#cres").value;
   var L=(CD.latest||[]).filter(function(r){if(q&&String(r.zip).indexOf(q)<0&&String(r.caller).indexOf(q)<0)return false;if(f==="bid")return r.step==="ping"&&r.accepted;if(f==="pass")return r.step==="ping"&&!r.accepted;if(f==="accept")return r.step==="accept";return true});
   $("#tcalls").innerHTML='<tr><th>Time (ET)</th><th>Step</th><th>ZIP</th><th>Caller</th><th>Result</th><th class="n">Buyer pays</th><th class="n">We bid</th><th class="n">Margin</th><th class="n">ms</th></tr>'+(L.map(function(r){
@@ -278,10 +345,11 @@ function renderCallLog(){if(!CD)return;var q=$("#csearch").value.trim(),f=$("#cr
 $("#csearch").addEventListener("input",renderCallLog);$("#cres").addEventListener("change",renderCallLog);
 $("#ccsv").addEventListener("click",function(){if(!CD)return;var rows=[["time_et","step","zip","caller_last4","accepted","reason","buyer_payout","our_bid","ms"]].concat((CD.latest||[]).map(function(r){return [etTime(r.ts),r.step,r.zip,r.caller,r.accepted,r.reason,r.payout,r.bid,r.ms]}));
   var b=new Blob([rows.map(function(r){return r.map(function(x){return '"'+String(x==null?"":x).replace(/"/g,'""')+'"'}).join(",")}).join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="calls_"+CD.from+"_"+CD.to+".csv";a.click()});
-function load(){loadSet();CD=null;if(TAB==="calls"||TAB==="calllog")loadCalls();var q="?"+rangeQ()+"&test="+$("#test").value+"&site="+encodeURIComponent($("#site").value);
+function load(){loadSet();CD=null;if(/^(calls|calllog|csrc|cbuy|croute|home)$/.test(TAB))loadCalls();var q="?"+rangeQ()+"&test="+$("#test").value+"&site="+encodeURIComponent($("#site").value);
   api("/api/admin/leads"+q).then(function(j){D=j;render()}).catch(function(e){if(e&&e.status===401){location.href="/app/";return}
    $("#kpis").innerHTML='<div class="kpi"><div class="v neg">!</div><div class="l">'+esc((e&&e.message)||(e&&e.error)||"Could not load")+'</div></div>'})}
 function render(){
+  if(TAB==="home")renderHome();
   var j=D,t=j.totals||{},ss=$("#site"),cur=ss.value;
   ss.innerHTML='<option value="">All sites</option>'+(j.sites||[]).map(function(s){return "<option"+(s===cur?" selected":"")+">"+esc(s)+"</option>"}).join("");
   $("#ss").innerHTML=(j.sites&&j.sites.length?j.sites:["ringaroofer.com"]).map(function(s){return "<option>"+esc(s)+"</option>"}).join("");
@@ -388,6 +456,11 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-ust]
   if(b.hasAttribute("data-reinv")){invite({name:b.getAttribute("data-name"),email:b.getAttribute("data-reinv"),role:b.getAttribute("data-role"),pub_id:b.getAttribute("data-pub")});return}
   var o={id:b.getAttribute("data-ust")||b.getAttribute("data-u2")};if(b.hasAttribute("data-ust"))o.status=b.getAttribute("data-v");else o.two_step=b.getAttribute("data-v")==="1";
   api("/api/auth/user_status",{method:"POST",body:JSON.stringify(o)}).then(loadTeam).catch(function(x){alert((x&&x.error)||"Could not change")})});
+(function(){var P=$("#qkp"),I=$("#qki"),Lst=$("#qkl");function items(){return $$(".nav .tab").map(function(b){var sec=b.previousElementSibling;while(sec&&!sec.classList.contains("sec"))sec=sec.previousElementSibling;return {t:b.getAttribute("data-t"),l:(sec?sec.textContent+" · ":"")+b.textContent}})}
+ function draw(){var q=I.value.toLowerCase();Lst.innerHTML=items().filter(function(x){return x.l.toLowerCase().indexOf(q)>=0}).map(function(x,i){return '<button data-go="'+x.t+'"'+(i===0?' class="on"':'')+'>'+esc(x.l)+'</button>'}).join("")}
+ function open(){P.hidden=false;I.value="";draw();I.focus()}function close(){P.hidden=true}
+ $("#qk").addEventListener("click",open);document.addEventListener("keydown",function(e){if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();P.hidden?open():close()}if(e.key==="Escape")close();if(e.key==="Enter"&&!P.hidden){var f=Lst.querySelector("button");if(f){show(f.getAttribute("data-go"));close()}}});
+ I.addEventListener("input",draw);P.addEventListener("click",function(e){if(e.target===P)close();var b=e.target.closest("[data-go]");if(b)close()})})();
 $("#signout").addEventListener("click",function(){fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"}).then(function(){location.href="/app/"})});
 fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(!j.user||j.user.role!=="admin"){location.href="/app/";return}
   $("#whoami").textContent=j.user.email;var w=sessionStorage.getItem("rx_warn");if(w){$("#warn").hidden=false;$("#warn").textContent=w;sessionStorage.removeItem("rx_warn")}load()}).catch(function(){location.href="/app/"});
