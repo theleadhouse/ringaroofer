@@ -6,39 +6,13 @@
  *   GET  /api/rtbout/report?k=<CS_BRIDGE_KEY>&days=1[&format=json]   every ping: ZIP, bid, accepted, reason, speed
  * The secret header comes from TrackDrive on each request and is forwarded, never stored.
  */
+import { TAPS, TOKEN_SLUG, passThrough } from "../../_lib/taps.js";
 const CS = "https://v3.callscaler.com/api/v1/rtb/ping/";
-const LABEL = { "cdb6b7cf-9dc3-4633-baa7-c72933a758b7": "hvac" };   // add other trades' CallScaler tokens here
-let ready = false;
-async function log(env, row) {
-  const db = env.LEADS_DB; if (!db) return;
-  try {
-    if (!ready) { await db.prepare("CREATE TABLE IF NOT EXISTS rtb_out (ts INTEGER, trade TEXT, token TEXT, zip TEXT, caller4 TEXT, status INTEGER, accepted INTEGER, bid REAL, reason TEXT, min_dur INTEGER, ms INTEGER, resp TEXT)").run();
-      await db.prepare("CREATE INDEX IF NOT EXISTS rtb_out_ts ON rtb_out (ts)").run(); ready = true; }
-    await db.prepare("INSERT INTO rtb_out VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)").bind(row.ts, row.trade, row.token, row.zip, row.caller4, row.status, row.accepted ? 1 : 0, row.bid, row.reason, row.min_dur, row.ms, row.resp).run();
-  } catch {}
-}
-const pick = (o, ks) => { for (const k of ks) { const v = k.split(".").reduce((a, p) => (a == null ? a : a[p]), o); if (v !== undefined && v !== null && v !== "") return v; } return undefined; };
-
-export async function onRequestPost({ request, env, params, waitUntil }) {
-  const token = String(params.token || "");
+export async function onRequestPost(ctx) {
+  const token = String(ctx.params.token || "");
   if (!/^[0-9a-f-]{36}$/i.test(token)) return new Response(JSON.stringify({ accepted: false, reason: "bad_token" }), { status: 404, headers: { "content-type": "application/json" } });
-  const t0 = Date.now(), body = await request.text();
-  const h = { "content-type": request.headers.get("content-type") || "application/json" };
-  const sec = request.headers.get("x-rtb-secret"); if (sec) h["x-rtb-secret"] = sec;
-  let status = 0, text = "";
-  try { const r = await fetch(CS + token, { method: "POST", headers: h, body }); status = r.status; text = await r.text(); }
-  catch (e) { status = 502; text = JSON.stringify({ accepted: false, reason: "upstream_error" }); }
-  const ms = Date.now() - t0;
-  let req = {}, res = {};
-  try { req = JSON.parse(body); } catch { req = Object.fromEntries(new URLSearchParams(body)); }
-  try { res = JSON.parse(text); } catch {}
-  const bid = +pick(res, ["bid", "data.bid", "payout"]) || null, acc = pick(res, ["accepted", "data.accepted"]) === true;
-  const row = { ts: t0, trade: LABEL[token] || "other", token: token.slice(0, 8), zip: String(pick(req, ["zip", "zip_code"]) || "").slice(0, 5),
-    caller4: String(pick(req, ["caller", "caller_id"]) || "").replace(/\D/g, "").slice(-4), status, accepted: acc, bid,
-    reason: String(pick(res, ["reason", "error", "data.reason"]) || (acc ? "" : "no_bid")).slice(0, 60), min_dur: +pick(res, ["min_duration_seconds"]) || null, ms,
-    resp: JSON.stringify(Object.fromEntries(Object.entries(res).filter(([k]) => !/phone|number|caller/i.test(k)))).slice(0, 300) };
-  const p = log(env, row); waitUntil ? waitUntil(p) : await p;
-  return new Response(text, { status: status || 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const slug = TOKEN_SLUG[token.slice(0, 8)], t = TAPS[slug] || {};
+  return passThrough(ctx, slug || token.slice(0, 8), CS + token, t.trade || "other", t.paths);
 }
 
 const money = (v) => (v == null ? "" : "$" + (+v).toFixed(2));
