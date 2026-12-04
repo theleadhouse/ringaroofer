@@ -1,11 +1,13 @@
 /**
  * Calls dashboard data (admin only). Source: cs_log, written by the CallScaler -> TrackDrive bridge (functions/api/cs/[vertical]/[step].js).
- *   GET /api/admin/calls?from=YYYY-MM-DD&to=YYYY-MM-DD&vertical=hvac   (US Eastern, default today)
+ *   GET /api/admin/calls?from=YYYY-MM-DD&to=YYYY-MM-DD&vertical=hvac|plumbing|pest|roofing   (US Eastern, default today; no vertical = all trades)
+ *   Also returns `trades`: offered / priced / bid / won per trade in the same dates (for the trade tabs), and each trade's pricing rules.
  * "Won" = CallScaler accepted our bid and we handed the call to TrackDrive. Connected/billed results live in TrackDrive (sub_id=csrl) and CallScaler.
  */
 import { isAdmin } from "../../_lib/session.js";
 import { range } from "../../_lib/range.js";
 import { SOURCES, BUYERS } from "../../_lib/callnet.js";
+import { V, rulesFor } from "../../_lib/cs_verticals.js";
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const r2 = (v) => Math.round((+v || 0) * 100) / 100;
 const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
@@ -14,13 +16,19 @@ export async function onRequestGet({ request, env }) {
   if (!(await isAdmin(request, env))) return J({ error: "locked" }, 401);
   const db = env.LEADS_DB; if (!db) return J({ error: "no_db" }, 503);
   const u = new URL(request.url), R = range(u), v = u.searchParams.get("vertical") || "";
-  const rules = { min_payout: num(env.CS_MIN_PAYOUT, 55), share: 1 - num(env.CS_MARGIN_PCT, 0.10), min_bid: num(env.CS_MIN_BID, 50), max_bid: num(env.CS_MAX_BID, 130),
-    margin: num(env.CS_MARGIN, 5), paused: env.CS_PAUSED === "1", zip_filter: env.CS_ZIP_FILTER === "1" };
+  const vv = V[v] ? v : "";
+  const trades = Object.keys(V).map((k) => ({ ...rulesFor(env, k), pings: 0, priced: 0, bids: 0, won: 0, last: null }));
+  const rules = vv ? rulesFor(env, vv) : null;
   let rows = [];
   try {
-    rows = (await db.prepare(`SELECT ts, vertical, step, caller, zip, accepted, reason, payout, bid, buyer, ping_id, ms, extra FROM cs_log WHERE ts >= ?1 AND ts < ?2 ${v ? "AND vertical = ?3" : ""} ORDER BY ts DESC LIMIT 20000`)
-      .bind(...(v ? [R.since, R.until, v] : [R.since, R.until])).all()).results || [];
+    rows = (await db.prepare(`SELECT ts, vertical, step, caller, zip, accepted, reason, payout, bid, buyer, ping_id, ms, extra FROM cs_log WHERE ts >= ?1 AND ts < ?2 ${vv ? "AND vertical = ?3" : ""} ORDER BY ts DESC LIMIT 20000`)
+      .bind(...(vv ? [R.since, R.until, vv] : [R.since, R.until])).all()).results || [];
   } catch { rows = []; }
+  try {
+    const tc = (await db.prepare(`SELECT vertical, step, COUNT(*) n, SUM(accepted) a, SUM(payout IS NOT NULL) p, MAX(ts) last FROM cs_log WHERE ts >= ?1 AND ts < ?2 AND step IN ('ping','accept') GROUP BY vertical, step`).bind(R.since, R.until).all()).results || [];
+    for (const r of tc) { const t = trades.find((x) => x.trade === r.vertical); if (!t) continue;
+      if (r.step === "ping") { t.pings = r.n; t.bids = r.a || 0; t.priced = r.p || 0; t.last = r.last; } else t.won = r.a || 0; }
+  } catch {}
   const pings = rows.filter((r) => r.step === "ping"), accepts = rows.filter((r) => r.step === "accept");
   const byPing = Object.fromEntries(pings.filter((r) => r.ping_id).map((r) => [r.ping_id, r]));
   const won = accepts.filter((a) => a.accepted).map((a) => { const p = byPing[a.ping_id] || {}; return { ...a, payout: p.payout, bid: p.bid, buyer: p.buyer }; });
@@ -29,7 +37,9 @@ export async function onRequestGet({ request, env }) {
   // why we passed
   const reasons = {}; for (const r of pings) { const k = r.accepted ? "bid" : r.reason || "other"; reasons[k] = (reasons[k] || 0) + 1; }
   // TrackDrive "no buyer" detail (e.g. duplicate_ping)
-  const tdWhy = {}; for (const r of pings) if (r.reason === "no_buyer") { let st = "no buyers returned"; try { const e = JSON.parse(r.extra || "{}"); if (e.resp) st = JSON.parse(e.resp).status || st; } catch {} tdWhy[st] = (tdWhy[st] || 0) + 1; }
+  // (the stored TrackDrive reply is cut at 400 characters, so read its status with a pattern rather than JSON.parse)
+  const tdOf = (r) => { try { const e = JSON.parse(r.extra || "{}"); const m = /"status":"([a-z_]+)"/.exec(e.resp || ""); return m ? m[1] : ""; } catch { return ""; } };
+  const tdWhy = {}; for (const r of pings) if (r.reason === "no_buyer" || r.reason === "shared:no_buyer") { const st = tdOf(r) || "no buyers returned"; tdWhy[st] = (tdWhy[st] || 0) + 1; }
   // time series: by hour (one day) or by day (ET)
   const off = R.off * 60000, key = (ts) => R.single ? new Date(ts + off).getUTCHours() : new Date(ts + off).toISOString().slice(0, 10);
   const series = {};
@@ -46,7 +56,7 @@ export async function onRequestGet({ request, env }) {
     spend: r2(sum(won, "bid")), revenue: r2(sum(won, "payout")), margin: r2(sum(won, "payout") - sum(won, "bid")),
     avg_bid: bids.length ? r2(sum(bids, "bid") / bids.length) : 0, avg_payout_seen: pings.some((r) => r.payout != null) ? r2(sum(pings.filter((r) => r.payout != null), "payout") / pings.filter((r) => r.payout != null).length) : 0,
     per_min: span > 1 ? r2(pings.length / span) : pings.length, avg_ms: pings.length ? Math.round(sum(pings, "ms") / pings.length) : 0, last: pings[0] ? pings[0].ts : null };
-  const latest = rows.slice(0, 300).map((r) => ({ ts: r.ts, vertical: r.vertical, step: r.step, zip: r.zip, caller: String(r.caller || "").slice(-4), accepted: r.accepted, reason: r.reason, payout: r.payout, bid: r.bid, ms: r.ms }));
-  return J({ from: R.from, to: R.to, single: R.single, rules, network: { sources: SOURCES, buyers: BUYERS }, totals, reasons, tdWhy, series: Object.values(series).sort((a, b) => (a.k > b.k ? 1 : -1)), bands, zips,
+    const latest = rows.filter((r) => r.step !== "in").slice(0, 500).map((r) => ({ ts: r.ts, vertical: r.vertical, step: r.step, zip: r.zip, caller: String(r.caller || "").slice(-4), accepted: r.accepted, reason: r.reason, td: r.reason === "no_buyer" ? tdOf(r) : "", payout: r.payout, bid: r.bid, ms: r.ms }));
+  return J({ from: R.from, to: R.to, single: R.single, vertical: vv, trades, rules: rules || rulesFor(env, "hvac"), network: { sources: SOURCES, buyers: BUYERS }, totals, reasons, tdWhy, series: Object.values(series).sort((a, b) => (a.k > b.k ? 1 : -1)), bands, zips,
     won: won.slice(0, 100).map((r) => ({ ts: r.ts, zip: r.zip, caller: String(r.caller || "").slice(-4), payout: r.payout, bid: r.bid, buyer: r.buyer })), latest });
 }

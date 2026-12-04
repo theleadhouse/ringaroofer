@@ -15,29 +15,10 @@
  *   CS_BUYER_IDS    optional comma list of TrackDrive buyer ids allowed (e.g. only the eLocal buyers)
  *   CS_PAUSED       "1" rejects every ping (instant off switch)
  */
-import { HVAC_ZIPS } from "../../../_lib/cs_zips_hvac.js";
+import { V, P, TD, num } from "../../../_lib/cs_verticals.js";
 
-const TD = "https://the-lead-house-llc.trackdrive.com/api/v1/inbound_webhooks";
-const V = {
-  hvac: { endpoint: "check_for_available_hvac_buyers", ts: "1122", sub: "csrl", number: "+18445113573", zips: HVAC_ZIPS },
-  // RingARoofer: TrackDrive traffic source 1146 "Oo&cslrr ringaroofer.com", number 888-261-1486, offer "roofers - Roofing".
-  // The TrackDrive roofing RTB endpoint name comes from the Cloudflare variable CS_ROOFING_ENDPOINT (until it is set, roofing pings answer "not_configured").
-  // Plumbing: MyLocalPlumberPro, TrackDrive source 1127 "Oo&cslrp mylocalplumberpro.com", number 833-835-1569, offer "HS-P - Plumbing".
-  // CallScaler is also one of our plumbing BUYERS: never sell a call bought from CallScaler back to CallScaler (exclude list below).
-  plumbing: { endpoint: "check_for_available_plumbing_buyers", ts: "1127", sub: "cslrp", number: "+18338351569", def: { MIN_BID: 50, MIN_PAYOUT: 65, MARGIN_PCT: 0.22, MARGIN: 12, LONG_SHARE: 0.70 }, exclude: [] },   // keep 20-30% per call
-  // Pest: PestGuardCo, TrackDrive source 1130 "Oo&cslre pestguardco.com", number 855-424-9709, pest control offer. CallScaler pest minimum bid $35.
-  pest: { endpoint: "check_for_available_pest_buyers", ts: "1130", sub: "cslre", number: "+18554249709", def: { MIN_BID: 35, MIN_PAYOUT: 45, MARGIN_PCT: 0.22, MARGIN: 10, LONG_SHARE: 0.70 }, exclude: [] },
-  roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
-};
-// Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
-const P = (env, vert, name, d) => {
-  const v = env[`CS_${vert.toUpperCase()}_${name}`]; if (v !== undefined && v !== "") return num(v, d);
-  const vd = (V[vert.toLowerCase()] || {}).def; if (vd && vd[name] !== undefined) return vd[name];   // trade default beats the shared HVAC setting
-  return num(env[`CS_${name}`], d);
-};
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
-const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
 
 async function body(request) {
   const t = await request.text();

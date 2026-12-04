@@ -103,6 +103,12 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-
 .hbar{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;font-size:13.5px;margin:6px 0}.hbar span.t{height:10px;border-radius:6px;background:#EEF1F8;overflow:hidden}.hbar span.t i{display:block;height:100%;background:#5B74FF;border-radius:6px}
 .rules{display:flex;flex-wrap:wrap;gap:8px}.rules span{background:#F1F4FA;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12.5px}
 .panel{animation:fi .2s ease}@keyframes fi{from{opacity:.4;transform:translateY(4px)}}
+.vtabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.vt{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;border:1px solid var(--line,#E3E8EF);background:#fff;font:600 14px inherit;color:inherit;cursor:pointer}
+.vt:hover{border-color:#0D9488}.vt.on{background:#0B2545;color:#fff;border-color:#0B2545}
+.vt em{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#EEF2F6;color:#33415C}.vt.on em{background:rgba(255,255,255,.16);color:#fff}
+.vt i{width:8px;height:8px;border-radius:50%;background:#CBD5E1}.vt i.live{background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.18)}
+.trtab{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:4px}.trtab th{text-align:left;color:#8A97AD;font-weight:600;padding:6px}.trtab td{padding:7px 6px;border-top:1px solid #EEF2F6}
 </style></head>
 <body>
 <div class="shell">
@@ -201,8 +207,9 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-
  <div class="flow" id="flow"></div><div class="card" style="margin-top:14px"><h2>Rules in force <small>CallScaler marketplace buying</small></h2><div id="frules"></div></div></section>
 
 <section class="panel" id="p-calls">
- <div class="card" style="margin-bottom:14px"><h2>CallScaler HVAC · buying calls through the bridge <small id="cslast"></small></h2><div class="rules" id="csrules"></div>
-  <p class="muted small" style="margin:10px 0 0">Every call CallScaler offers us is priced live by our TrackDrive buyers (eLocal, Networx, Soleo). We bid a share of the best payout and hand won calls to TrackDrive on source 1122, sub ID <b>csrl</b>. Connected and billed results show in TrackDrive and CallScaler.</p></div>
+ <div class="vtabs" data-vt></div>
+ <div class="card" style="margin-bottom:14px"><h2 id="cstitle">CallScaler · buying calls through the bridge <small id="cslast"></small></h2><div class="rules" id="csrules"></div>
+  <p class="muted small" style="margin:10px 0 0" id="csdesc"></p></div>
  <div class="grid g4" id="ckpis"></div>
  <div class="mini" id="cmini"></div>
  <div class="grid g2" style="margin-top:14px">
@@ -217,9 +224,10 @@ details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-
 </section>
 
 <section class="panel" id="p-calllog">
- <div class="toolbar"><input id="csearch" placeholder="Search ZIP or last 4 digits…"><select id="cres"><option value="">All</option><option value="bid">We bid</option><option value="pass">We passed</option><option value="accept">Won (accepted)</option></select><button class="btn" id="ccsv">Download CSV</button></div>
+ <div class="vtabs" data-vt></div>
+ <div class="toolbar"><input id="csearch" placeholder="Search ZIP or last 4 digits…"><select id="cres"><option value="">All</option><option value="bid">We bid</option><option value="pass">We passed</option><option value="accept">Won (accepted)</option><option value="dup">TrackDrive duplicate</option><option value="priced">A buyer priced it</option></select><button class="btn" id="ccsv">Download CSV</button></div>
  <div class="scroll"><table id="tcalls"></table></div>
- <p class="muted small">Newest 300 requests in the selected dates. Times are US Eastern.</p>
+ <p class="muted small">Newest 500 pings and accepts for the selected trade and dates. Times are US Eastern.</p>
 </section>
 
 <section class="panel" id="p-help"><div class="card" style="max-width:820px">
@@ -287,13 +295,18 @@ function addD(d,n){return new Date(Date.parse(d+"T12:00:00Z")+n*86400000).toISOS
 function rangeQ(){var v=$("#days").value,t=etToday(),f=t,to=t;
   if(v==="yesterday"){f=to=addD(t,-1)}else if(v==="month"){f=t.slice(0,8)+"01"}else if(v==="custom"){f=$("#from").value||t;to=$("#to").value||t}else if(+v){f=addD(t,-(+v-1))}
   $("#rng").hidden=v!=="custom";if(v!=="custom"){$("#from").value=f;$("#to").value=to}return "from="+f+"&to="+to}
-var CD=null;
-function loadCalls(){api("/api/admin/calls?"+rangeQ()).then(function(j){CD=j;renderCalls()}).catch(function(e){$("#ckpis").innerHTML='<div class="kpi"><div class="v neg">!</div><div class="l">'+esc((e&&e.error)||"Could not load calls")+'</div></div>'})}
-var WHY={bid:"We bid",no_buyer:"TrackDrive: no buyer",payout_under_min:"Best buyer pays under min",below_floor:"Margin too small",zip_not_on_list:"ZIP not on list",trackdrive_error:"TrackDrive didn't answer",paused:"Bridge paused",missing_caller:"No caller number",missing_zip:"No ZIP",buyer_duration_over_90:"Buyer needs > 90 s",other:"Other"};
+var CD=null,CV=(function(){try{return sessionStorage.getItem("cv")||""}catch(e){return ""}})();
+function loadCalls(){api("/api/admin/calls?"+rangeQ()+(CV?"&vertical="+CV:"")).then(function(j){CD=j;renderCalls()}).catch(function(e){$("#ckpis").innerHTML='<div class="kpi"><div class="v neg">!</div><div class="l">'+esc((e&&e.error)||"Could not load calls")+'</div></div>'})}
+var WHY={not_configured:"Trade not set up",pricing:"Re-sent while pricing",shared:"Re-sent copy (bid repeated)",bid:"We bid",no_buyer:"TrackDrive: no buyer",payout_under_min:"Best buyer pays under min",below_floor:"Margin too small",zip_not_on_list:"ZIP not on list",trackdrive_error:"TrackDrive didn't answer",paused:"Bridge paused",missing_caller:"No caller number",missing_zip:"No ZIP",buyer_duration_over_90:"Buyer needs > 90 s",other:"Other"};
 function etTime(ts){return new Date(ts).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
 function renderCalls(){var j=CD,t=j.totals||{},R=j.rules||{};
-  $("#csrules").innerHTML=(R.paused?'<span style="background:#FDECEC;color:#B42318"><b>Bridge paused</b></span>':'<span style="background:#E9F8EF;color:#0E7A3E"><b>● Bridge on</b></span>')+
-   '<span>Buy if best buyer pays ≥ <b>'+money(R.min_payout)+'</b></span><span>Bid <b>'+Math.round(R.share*100)+'%</b> of payout</span><span>Bid range <b>'+money(R.min_bid)+'–'+money(R.max_bid)+'</b></span><span>Keep ≥ <b>'+money(R.margin)+'</b> per call</span><span>'+(R.zip_filter?'ZIP list on':'Nationwide')+'</span>';
+  renderTabs();var NM=CV?R.name:"All trades";
+  $("#cstitle").firstChild.nodeValue="CallScaler "+NM+" · buying calls through the bridge ";
+  var rl=function(R){return (R.paused?'<span style="background:#FDECEC;color:#B42318"><b>Paused</b></span>':'<span style="background:#E9F8EF;color:#0E7A3E"><b>● On</b></span>')+
+   '<span>Buy if buyer pays ≥ <b>'+money(R.min_payout)+'</b></span><span>Bid <b>'+Math.round(R.share*100)+'%</b> of payout <small>('+Math.round(R.long_share*100)+'% if buyer needs &gt;90 s)</small></span><span>Bid range <b>'+money(R.min_bid)+'–'+money(R.max_bid)+'</b></span><span>Keep ≥ <b>'+money(R.margin)+'</b> per call</span><span>'+(R.zip_filter?'ZIP list on':'Nationwide')+'</span>'};
+  if(CV){$("#csrules").innerHTML=rl(R);$("#csdesc").innerHTML='Every call CallScaler offers is priced live by our TrackDrive '+esc(R.name.toLowerCase())+' buyers. Won calls ring <b>'+esc(R.number||"")+'</b> and land on TrackDrive source <b>'+esc(R.ts||"")+'</b>, sub ID <b>'+esc(R.sub||"")+'</b>.'}
+  else{$("#csrules").innerHTML='<table class="trtab"><tr><th>Trade</th><th>Source · sub ID</th><th>Buy if buyer pays ≥</th><th>We bid</th><th>Bid range</th><th>Keep ≥</th><th>Offered</th><th>Priced</th><th>Bids</th><th>Won</th></tr>'+(j.trades||[]).map(function(x){return '<tr><td><b>'+esc(x.name)+'</b>'+(x.paused?' <span class="pill">paused</span>':'')+'</td><td>'+esc(x.ts)+' · '+esc(x.sub)+'</td><td>'+money(x.min_payout)+'</td><td>'+Math.round(x.share*100)+'%</td><td>'+money(x.min_bid)+'–'+money(x.max_bid)+'</td><td>'+money(x.margin)+'</td><td>'+x.pings+'</td><td>'+x.priced+'</td><td>'+x.bids+'</td><td>'+x.won+'</td></tr>'}).join("")+'</table>';
+   $("#csdesc").textContent="Pick a trade above to see its own numbers, ZIPs and log."}
   $("#cslast").textContent=t.last?"last ping "+etTime(t.last)+" ET":"no pings in these dates";
   $("#ckpis").innerHTML='<div class="kpi hero"><div class="v">'+(t.pings||0)+'</div><div class="l">Calls offered by CallScaler</div><div class="s">~'+(t.per_min||0)+' per minute while live</div></div>'+
    '<div class="kpi"><div class="v">'+(t.bids||0)+' <span class="muted" style="font-size:18px">'+pct(t.bids,t.pings)+'</span></div><div class="l">We bid</div><div class="s">avg bid '+money(t.avg_bid)+'</div></div>'+
@@ -305,13 +318,17 @@ function renderCalls(){var j=CD,t=j.totals||{},R=j.rules||{};
   $("#cchart").innerHTML=S.length?S.map(function(s){var h=function(n){return Math.round(n/mx*150)};var lab=j.single?((s.k%12)||12)+(s.k<12?"a":"p"):String(s.k).slice(5);
     return '<div class="col" title="'+s.pings+' offered, '+s.bids+' bid, '+s.won+' won"><b>'+(s.pings||"")+'</b><div class="stk" style="height:'+Math.max(2,h(s.pings))+'px"><i class="c-w" style="height:'+h(s.won)+'px"></i><i class="c-b" style="height:'+h(Math.max(0,s.bids-s.won))+'px"></i><i class="c-p" style="flex:1"></i></div><small>'+lab+'</small></div>'}).join(""):'<div class="empty">No calls in these dates.</div>';
   var rs=Object.keys(j.reasons||{}).map(function(k){return [k,j.reasons[k]]}).sort(function(a,b){return b[1]-a[1]});
-  $("#creasons").innerHTML=rs.length?rs.map(function(r){return '<div class="hbar"><span>'+esc(WHY[r[0]]||r[0])+'</span><span class="t"><i style="width:'+Math.round(r[1]/(t.pings||1)*100)+'%;'+(r[0]==="bid"?"background:#12A150":"")+'"></i></span><b class="n">'+r[1]+'</b></div>'}).join(""):'<div class="empty">Nothing yet.</div>';
+  $("#creasons").innerHTML=rs.length?rs.map(function(r){return '<div class="hbar"><span>'+esc(WHY[r[0]]||(r[0].indexOf("shared:")===0?"Re-sent copy: "+(WHY[r[0].slice(7)]||r[0].slice(7)):r[0]))+'</span><span class="t"><i style="width:'+Math.round(r[1]/(t.pings||1)*100)+'%;'+(r[0]==="bid"?"background:#12A150":"")+'"></i></span><b class="n">'+r[1]+'</b></div>'}).join(""):'<div class="empty">Nothing yet.</div>';
   var td=Object.keys(j.tdWhy||{});$("#ctd").innerHTML=td.length?'<p class="muted small" style="margin:12px 0 0"><b>TrackDrive "no buyer" detail:</b> '+td.map(function(k){return esc(k)+" ("+j.tdWhy[k]+")"}).join(" · ")+'</p>':"";
   var bm=Math.max.apply(null,(j.bands||[]).map(function(b){return b.n}).concat([1]));
   $("#cbands").innerHTML=(j.bands||[]).map(function(b){return '<div class="hbar"><span>'+esc(b.band)+'</span><span class="t"><i style="width:'+Math.round(b.n/bm*100)+'%"></i></span><b class="n">'+b.n+'</b></div>'}).join("")+'<p class="muted small" style="margin:8px 0 0">Best buyer payout on calls TrackDrive priced. We buy at '+money(R.min_payout)+'+.</p>';
   $("#czips").innerHTML=(j.zips||[]).length?'<table><tr><th>ZIP</th><th class="n">Offered</th><th class="n">Priced</th><th class="n">Best payout</th><th class="n">We bid</th></tr>'+j.zips.map(function(z){return '<tr><td>'+esc(z.zip)+'</td><td class="n">'+z.pings+'</td><td class="n">'+z.priced+'</td><td class="n">'+(z.best?money(z.best):"–")+'</td><td class="n">'+z.bids+'</td></tr>'}).join("")+'</table>':'<div class="empty">Nothing yet.</div>';
   $("#cwon").innerHTML=(j.won||[]).length?'<table><tr><th>Time (ET)</th><th>ZIP</th><th>Caller</th><th class="n">Buyer pays</th><th class="n">We pay</th><th class="n">Margin</th></tr>'+j.won.map(function(w){return '<tr><td>'+etTime(w.ts)+'</td><td>'+esc(w.zip)+'</td><td>…'+esc(w.caller)+'</td><td class="n">'+money(w.payout)+'</td><td class="n">'+money(w.bid)+'</td><td class="n pos"><b>'+money((w.payout||0)-(w.bid||0))+'</b></td></tr>'}).join("")+'</table>':'<div class="empty">No calls won yet in these dates. Check them in TrackDrive with sub ID csrl once they come in.</div>';
   renderCallLog();renderNet();renderHome()}
+function renderTabs(){var T=(CD&&CD.trades)||[],all=T.reduce(function(a,x){return a+x.pings},0),now=Date.now();
+  var h='<button class="vt'+(CV===""?" on":"")+'" data-v="">All trades <em>'+all+'</em></button>'+T.map(function(x){var live=x.last&&now-x.last<15*60000;return '<button class="vt'+(CV===x.trade?" on":"")+'" data-v="'+x.trade+'"><i class="'+(live?"live":"")+'" title="'+(live?"pinging now":"no pings in the last 15 min")+'"></i>'+esc(x.name)+' <em>'+x.pings+'</em></button>'}).join("");
+  [].forEach.call(document.querySelectorAll("[data-vt]"),function(el){el.innerHTML=h})}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".vt");if(!b)return;CV=b.getAttribute("data-v")||"";try{sessionStorage.setItem("cv",CV)}catch(x){};[].forEach.call(document.querySelectorAll(".vt"),function(x){x.classList.toggle("on",x===b||x.getAttribute("data-v")===CV)});loadCalls()});
 var ST={live:'<span class="pill ok">Live</span>',limited:'<span class="pill warn">Limited</span>',ready:'<span class="pill blue">Ready to connect</span>',paused:'<span class="pill">Paused</span>'};
 function renderNet(){if(!CD||!CD.network)return;var N=CD.network,t=CD.totals||{},R=CD.rules||{};
   $("#srcs").innerHTML=N.sources.map(function(x){var live=x.id==="callscaler-buy";return '<div class="nc"><div class="nc-h"><div><span class="kind">'+esc(x.kind)+'</span><h3>'+esc(x.name)+'</h3></div>'+(ST[x.status]||"")+'</div><p class="muted">'+esc(x.role)+'</p>'+
@@ -338,12 +355,13 @@ function renderHome(){var t=(CD&&CD.totals)||{},L=(D&&D.totals)||{};var h=new Da
   (D&&D.rows||[]).slice(0,20).forEach(function(r){ev.push({ts:r.ts,h:'<span class="fdot lead"></span><b>Lead</b> · '+esc(r.vertical||"")+' · '+esc(r.city||r.zip||"")+' · '+(r.sold?'sold '+money(r.revenue):'not sold')})});
   ev.sort(function(a,b){return b.ts-a.ts});$("#hfeed").innerHTML=ev.length?'<ul class="feed">'+ev.slice(0,25).map(function(e){return '<li><time>'+etTime(e.ts)+'</time><div>'+e.h+'</div></li>'}).join("")+'</ul>':'<div class="empty">Nothing yet in these dates.</div>'}
 function renderCallLog(){if(!CD)return;var q=$("#csearch").value.trim(),f=$("#cres").value;
-  var L=(CD.latest||[]).filter(function(r){if(q&&String(r.zip).indexOf(q)<0&&String(r.caller).indexOf(q)<0)return false;if(f==="bid")return r.step==="ping"&&r.accepted;if(f==="pass")return r.step==="ping"&&!r.accepted;if(f==="accept")return r.step==="accept";return true});
-  $("#tcalls").innerHTML='<tr><th>Time (ET)</th><th>Step</th><th>ZIP</th><th>Caller</th><th>Result</th><th class="n">Buyer pays</th><th class="n">We bid</th><th class="n">Margin</th><th class="n">ms</th></tr>'+(L.map(function(r){
-    var ok=r.accepted?(r.step==="accept"?'<span class="pill ok">Won</span>':'<span class="pill blue">Bid</span>'):'<span class="pill">'+esc(WHY[r.reason]||r.reason||"–")+'</span>';
-    return '<tr><td>'+etTime(r.ts)+'</td><td>'+esc(r.step)+'</td><td>'+esc(r.zip)+'</td><td>…'+esc(r.caller)+'</td><td>'+ok+'</td><td class="n">'+(r.payout!=null?money(r.payout):"–")+'</td><td class="n">'+(r.bid!=null&&r.accepted?money(r.bid):"–")+'</td><td class="n">'+(r.payout!=null&&r.bid!=null&&r.accepted?money(r.payout-r.bid):"")+'</td><td class="n">'+(r.ms||"")+'</td></tr>'}).join("")||'<tr><td colspan=9 class="empty">Nothing matches.</td></tr>')}
+  var L=(CD.latest||[]).filter(function(r){if(q&&String(r.zip).indexOf(q)<0&&String(r.caller).indexOf(q)<0)return false;if(f==="bid")return r.step==="ping"&&r.accepted;if(f==="pass")return r.step==="ping"&&!r.accepted;if(f==="accept")return r.step==="accept";if(f==="dup")return r.td==="duplicate_ping";if(f==="priced")return r.payout!=null;return true});
+  $("#tcalls").innerHTML='<tr><th>Time (ET)</th><th>Trade</th><th>Step</th><th>ZIP</th><th>Caller</th><th>Result</th><th class="n">Buyer pays</th><th class="n">We bid</th><th class="n">Margin</th><th class="n">ms</th></tr>'+(L.map(function(r){
+    var TDN={duplicate_ping:"duplicate ping",no_matching_buyer:"no matching buyer"},rsn=r.reason||"",base=rsn.indexOf("shared:")===0?rsn.slice(7):rsn;
+    var ok=r.accepted?(r.step==="accept"?'<span class="pill ok">Won</span>':'<span class="pill blue">Bid</span>'):'<span class="pill'+(r.td==="duplicate_ping"?" bad":"")+'">'+esc(r.td?"TrackDrive: "+(TDN[r.td]||r.td):(WHY[base]||base||"–"))+'</span>';
+    return '<tr><td>'+etTime(r.ts)+'</td><td>'+esc(({hvac:"HVAC",plumbing:"Plumbing",pest:"Pest",roofing:"Roofing"})[r.vertical]||r.vertical||"")+'</td><td>'+esc(r.step)+'</td><td>'+esc(r.zip)+'</td><td>…'+esc(r.caller)+'</td><td>'+ok+'</td><td class="n">'+(r.payout!=null?money(r.payout):"–")+'</td><td class="n">'+(r.bid!=null&&r.accepted?money(r.bid):"–")+'</td><td class="n">'+(r.payout!=null&&r.bid!=null&&r.accepted?money(r.payout-r.bid):"")+'</td><td class="n">'+(r.ms||"")+'</td></tr>'}).join("")||'<tr><td colspan=10 class="empty">Nothing matches.</td></tr>')}
 $("#csearch").addEventListener("input",renderCallLog);$("#cres").addEventListener("change",renderCallLog);
-$("#ccsv").addEventListener("click",function(){if(!CD)return;var rows=[["time_et","step","zip","caller_last4","accepted","reason","buyer_payout","our_bid","ms"]].concat((CD.latest||[]).map(function(r){return [etTime(r.ts),r.step,r.zip,r.caller,r.accepted,r.reason,r.payout,r.bid,r.ms]}));
+$("#ccsv").addEventListener("click",function(){if(!CD)return;var rows=[["time_et","trade","step","zip","caller_last4","accepted","reason","trackdrive_status","buyer_payout","our_bid","ms"]].concat((CD.latest||[]).map(function(r){return [etTime(r.ts),r.vertical,r.step,r.zip,r.caller,r.accepted,r.reason,r.td||"",r.payout,r.bid,r.ms]}));
   var b=new Blob([rows.map(function(r){return r.map(function(x){return '"'+String(x==null?"":x).replace(/"/g,'""')+'"'}).join(",")}).join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="calls_"+CD.from+"_"+CD.to+".csv";a.click()});
 function load(){loadSet();CD=null;if(/^(calls|calllog|csrc|cbuy|croute|home)$/.test(TAB))loadCalls();var q="?"+rangeQ()+"&test="+$("#test").value+"&site="+encodeURIComponent($("#site").value);
   api("/api/admin/leads"+q).then(function(j){D=j;render()}).catch(function(e){if(e&&e.status===401){location.href="/app/";return}
