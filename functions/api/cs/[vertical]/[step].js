@@ -22,6 +22,9 @@ const V = {
   hvac: { endpoint: "check_for_available_hvac_buyers", ts: "1122", sub: "csrl", number: "+18445113573", zips: HVAC_ZIPS },
   // RingARoofer: TrackDrive traffic source 1146 "Oo&cslrr ringaroofer.com", number 888-261-1486, offer "roofers - Roofing".
   // The TrackDrive roofing RTB endpoint name comes from the Cloudflare variable CS_ROOFING_ENDPOINT (until it is set, roofing pings answer "not_configured").
+  // Plumbing: waiting on the TrackDrive plumbing ping endpoint, traffic source and number (answers "not_configured" until filled in).
+  // CallScaler is also one of our plumbing BUYERS: never sell a call bought from CallScaler back to CallScaler (exclude list below).
+  plumbing: { endpoint: "", ts: "", sub: "", number: "", def: { MIN_BID: 50, MIN_PAYOUT: 60 }, exclude: [] },
   roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
@@ -77,7 +80,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     const db = env.LEADS_DB, key = `${params.vertical}|${caller}|${zip}`;
     const quick = (o) => J(o);
     if (env.CS_PAUSED === "1" || env[`CS_${VU}_PAUSED`] === "1") return quick({ accepted: false, bid: 0, reason: "paused" });
-    if (!cfg.endpoint) return quick({ accepted: false, bid: 0, reason: "not_configured" });
+    if (!cfg.endpoint || !cfg.ts || !cfg.number) return quick({ accepted: false, bid: 0, reason: "not_configured" });
     if (!caller || !/^\d{5}$/.test(zip)) return quick({ accepted: false, bid: 0, reason: !caller ? "missing_caller" : "missing_zip" });
     if (env.CS_ZIP_FILTER === "1" && cfg.zips && !cfg.zips.has(zip)) return quick({ accepted: false, bid: 0, reason: "zip_not_on_list" });
     let first = true;
@@ -109,7 +112,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
       const r = await td(`ping/${cfg.endpoint}`, { traffic_source_id: cfg.ts, caller_id: caller, zip, trackdrive_number: cfg.number, sub_id: cfg.sub });
       const allow = (env[`CS_${VU}_BUYER_IDS`] || (VU === "HVAC" ? env.CS_BUYER_IDS : "") || "")   // CS_BUYER_IDS is the HVAC list; other trades use CS_<TRADE>_BUYER_IDS
       .split(",").map((x) => x.trim()).filter(Boolean);
-      const buyers = (r.j.buyers || []).filter((b) => b.ping_id && +b.offer_conversion_payout > 0 && (!allow.length || allow.includes(String(b.id))));
+      const block = [...(cfg.exclude || []), ...(env[`CS_${VU}_EXCLUDE_BUYER_IDS`] || "").split(",")].map((x) => String(x).trim()).filter(Boolean);
+      const buyers = (r.j.buyers || []).filter((b) => b.ping_id && +b.offer_conversion_payout > 0 && (!allow.length || allow.includes(String(b.id))) && !block.includes(String(b.id)));
       if (!buyers.length) return out({ accepted: false, bid: 0, reason: r.status === 200 ? "no_buyer" : "trackdrive_error" }, { td: r.status, resp: JSON.stringify(r.j).slice(0, 400) });
       const best = buyers.sort((x, y) => y.offer_conversion_payout - x.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
       // CallScaler bills us at 90 s. A buyer that only pays after longer (eLocal: 130 s) is worth less to us: bid a smaller share.
