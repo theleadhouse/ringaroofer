@@ -22,9 +22,9 @@ const V = {
   hvac: { endpoint: "check_for_available_hvac_buyers", ts: "1122", sub: "csrl", number: "+18445113573", zips: HVAC_ZIPS },
   // RingARoofer: TrackDrive traffic source 1146 "Oo&cslrr ringaroofer.com", number 888-261-1486, offer "roofers - Roofing".
   // The TrackDrive roofing RTB endpoint name comes from the Cloudflare variable CS_ROOFING_ENDPOINT (until it is set, roofing pings answer "not_configured").
-  // Plumbing: waiting on the TrackDrive plumbing ping endpoint, traffic source and number (answers "not_configured" until filled in).
+  // Plumbing: MyLocalPlumberPro, TrackDrive source 1127 "Oo&cslrp mylocalplumberpro.com", number 833-835-1569, offer "HS-P - Plumbing".
   // CallScaler is also one of our plumbing BUYERS: never sell a call bought from CallScaler back to CallScaler (exclude list below).
-  plumbing: { endpoint: "", ts: "", sub: "", number: "", def: { MIN_BID: 50, MIN_PAYOUT: 60 }, exclude: [] },
+  plumbing: { endpoint: "check_for_available_plumbing_buyers", ts: "1127", sub: "cslrp", number: "+18338351569", def: { MIN_BID: 50, MIN_PAYOUT: 60 }, exclude: [] },
   roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
