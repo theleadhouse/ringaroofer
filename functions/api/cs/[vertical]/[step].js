@@ -188,6 +188,10 @@ export async function onRequestGet({ request, env, params }) {
   if (params.step !== "report") return new Response("not found", { status: 404 });
   if (!env.CS_BRIDGE_KEY || u.searchParams.get("k") !== env.CS_BRIDGE_KEY) return new Response("unauthorized", { status: 401 });
   const days = Math.min(30, +u.searchParams.get("days") || 1), since = Date.now() - days * 86400000, db = env.LEADS_DB;
+  if (u.searchParams.get("format") === "zips") {   // one row per ZIP: what TrackDrive buyers paid (no 5000-row cap)
+    const z = (await db.prepare("SELECT zip, COUNT(*) pings, SUM(payout IS NOT NULL) priced, SUM(reason LIKE '%no_buyer') no_buyer, MAX(payout) best, MIN(payout) low, AVG(payout) avg, MAX(ts) last FROM cs_log WHERE vertical=?1 AND step='ping' AND ts>?2 AND reason NOT LIKE 'shared%' GROUP BY zip").bind(params.vertical, since).all().catch(() => ({ results: [] }))).results || [];
+    return new Response(JSON.stringify(z), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
   let rows = [];
   try { rows = (await db.prepare("SELECT * FROM cs_log WHERE vertical=?1 AND ts>?2 ORDER BY ts DESC LIMIT 5000").bind(params.vertical, since).all()).results || []; } catch {}
   const pings = rows.filter((r) => r.step === "ping"), acc = rows.filter((r) => r.step === "accept");
