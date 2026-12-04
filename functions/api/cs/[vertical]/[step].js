@@ -16,7 +16,7 @@
  *   CS_BUYER_IDS    optional comma list of TrackDrive buyer ids allowed (e.g. only the eLocal buyers)
  *   CS_PAUSED       "1" rejects every ping (instant off switch)
  */
-import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
+import { V, P, TD, num, zipFilterOn, PAUSE_ALL } from "../../../_lib/cs_verticals.js";
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
@@ -74,6 +74,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
   if (!base) return J({ accepted: false, reason: "unknown vertical" }, 404);
   const VU = params.vertical.toUpperCase(), cfg = { ...base, endpoint: env[`CS_${VU}_ENDPOINT`] || base.endpoint };
   if (!env.CS_BRIDGE_KEY || request.headers.get("X-Bridge-Key") !== env.CS_BRIDGE_KEY) return J({ accepted: false, reason: "unauthorized" }, 401);
+  if (PAUSE_ALL && (params.step === "ping" || params.step === "accept")) return J({ accepted: false, bid: 0, reason: "paused" });   // no TrackDrive ping, no log
   const d = await body(request), caller = e164(d.caller || d.caller_id), zip = String(d.zip || d.zip_code || "").slice(0, 5);
   const t0 = Date.now(), W = (p) => (waitUntil ? waitUntil(p) : p), L = (k, row) => W(log(env, k, { vertical: params.vertical, ...row }));
 
