@@ -50,9 +50,13 @@ async function log(env, kind, row) {
 // price the call live with TrackDrive in the background, and check that live price only if we win (accept).
 // If TrackDrive then has no buyer, or pays too little for the bid we made, we decline the accept and CallScaler re-runs its auction.
 const PC = {};   // per-trade cache: { at, zips: Map(zip -> reference payout) }
-async function priceBook(env, vert) {
+async function priceBook(env, vert, W) {
   const c = PC[vert];
   if (c && Date.now() - c.at < 600000) return c.zips;
+  if (c) { if (!c.busy) { c.busy = true; W(loadBook(env, vert)); } return c.zips; }   // stale list answers now, fresh one loads in the background
+  return loadBook(env, vert);
+}
+async function loadBook(env, vert) {
   const zips = new Map();
   try {
     const rs = await env.LEADS_DB.prepare("SELECT zip, payout FROM cs_log WHERE vertical=?1 AND step='ping' AND payout IS NOT NULL AND ts > ?2 ORDER BY ts DESC LIMIT 20000").bind(vert, Date.now() - 4 * 86400000).all();
@@ -101,7 +105,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     }
     let quickBid = null;
     if (db && instantOn(env, params.vertical)) {
-      const ref = (await priceBook(env, params.vertical)).get(zip);
+      const ref = (await priceBook(env, params.vertical, W)).get(zip);
       if (ref && ref >= P(env, VU, "MIN_PAYOUT", 55)) {
         const b = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * P(env, VU, "INSTANT_SHARE", 0.80))));
         if (ref - b >= P(env, VU, "MARGIN", 5)) quickBid = { accepted: true, bid: b, phone_number: cfg.number, request_id: `q:${caller}:${zip}:${b}` };
