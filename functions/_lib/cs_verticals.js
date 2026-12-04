@@ -19,7 +19,12 @@ export const V = {
   roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
+// Time-boxed test (Ankush, Dec 4 22:35 IST): bid 96% of the buyer payout for about 2 hours, then fall back to the normal rules automatically.
+export const TEST96 = { until: Date.parse("2026-12-04T19:05:00Z"),
+  def: { hvac: { MARGIN_PCT: 0.04, MIN_BID: 50, MIN_PAYOUT: 53, MARGIN: 2, MAX_BID: 1000 }, plumbing: { MARGIN_PCT: 0.04, MIN_BID: 50, MIN_PAYOUT: 53, MARGIN: 2 },
+         pest: { MARGIN_PCT: 0.04, MIN_BID: 35, MIN_PAYOUT: 37, MARGIN: 2 }, water: { MARGIN_PCT: 0.04, MIN_BID: 75, MIN_PAYOUT: 79, MARGIN: 2 } } };
 export const P = (env, vert, name, d) => {
+  const tv = Date.now() < TEST96.until ? (TEST96.def[vert.toLowerCase()] || {})[name] : undefined; if (tv !== undefined) return tv;
   const v = env[`CS_${vert.toUpperCase()}_${name}`]; if (v !== undefined && v !== "") return num(v, d);
   const vd = (V[vert.toLowerCase()] || {}).def; if (vd && vd[name] !== undefined) return vd[name];   // trade default beats the shared HVAC setting
   return num(env[`CS_${name}`], d);
