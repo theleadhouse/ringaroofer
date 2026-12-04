@@ -46,6 +46,25 @@ async function log(env, kind, row) {
   } catch {}
 }
 
+// Instant bids: answer CallScaler straight away from the payouts TrackDrive gave this ZIP in the last days,
+// price the call live with TrackDrive in the background, and check that live price only if we win (accept).
+// If TrackDrive then has no buyer, or pays too little for the bid we made, we decline the accept and CallScaler re-runs its auction.
+const PC = {};   // per-trade cache: { at, zips: Map(zip -> reference payout) }
+async function priceBook(env, vert) {
+  const c = PC[vert];
+  if (c && Date.now() - c.at < 600000) return c.zips;
+  const zips = new Map();
+  try {
+    const rs = await env.LEADS_DB.prepare("SELECT zip, payout FROM cs_log WHERE vertical=?1 AND step='ping' AND payout IS NOT NULL AND ts > ?2 ORDER BY ts DESC LIMIT 20000").bind(vert, Date.now() - 4 * 86400000).all();
+    const by = {};
+    for (const r of rs.results || []) (by[r.zip] = by[r.zip] || []).length < 6 && by[r.zip].push(+r.payout);
+    for (const [z, a] of Object.entries(by)) { if (a.length < 2) continue; const m = [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)]; zips.set(z, m); }   // lower median of the last 6
+  } catch {}
+  PC[vert] = { at: Date.now(), zips };
+  return zips;
+}
+const instantOn = (env, vert) => (env[`CS_${vert.toUpperCase()}_INSTANT`] ?? (["hvac", "water"].includes(vert) ? "1" : "0")) === "1";
+
 export async function onRequestPost({ request, env, params, waitUntil }) {
   const base = V[params.vertical];
   if (!base) return J({ accepted: false, reason: "unknown vertical" }, 404);
@@ -80,6 +99,18 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
         if (Math.random() < 0.02) W(db.prepare("DELETE FROM cs_inflight WHERE ts < ?1").bind(t0 - 3600000).run());
       } catch {}
     }
+    let quickBid = null;
+    if (db && instantOn(env, params.vertical)) {
+      const ref = (await priceBook(env, params.vertical)).get(zip);
+      if (ref && ref >= P(env, VU, "MIN_PAYOUT", 55)) {
+        const b = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * P(env, VU, "INSTANT_SHARE", 0.80))));
+        if (ref - b >= P(env, VU, "MARGIN", 5)) quickBid = { accepted: true, bid: b, phone_number: cfg.number, request_id: `q:${caller}:${zip}:${b}` };
+      }
+    }
+    if (quickBid) {   // answer now; the first copy still prices the call live in the background
+      W(log(env, "qbid", { vertical: params.vertical, caller, zip, ref: d.ref_id, accepted: true, reason: first ? "" : "copy", bid: quickBid.bid, ms: Date.now() - t0 }));
+      if (!first) return J(quickBid);
+    }
     if (!first) {   // a copy of a call we are already pricing
       const until = t0 + num(env.CS_WAIT_MS, 900);
       while (Date.now() < until) {
@@ -102,16 +133,17 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
       const best = buyers.sort((x, y) => y.offer_conversion_payout - x.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
       // CallScaler bills us at 90 s. A buyer that only pays after longer (eLocal: 130 s) is worth less to us: bid a smaller share.
       const long = +best.current_conversion_duration > 90;
-      if (payout < P(env, VU, "MIN_PAYOUT", 55)) return out({ accepted: false, bid: 0, reason: "payout_under_min" }, { payout });
+      if (payout < P(env, VU, "MIN_PAYOUT", 55)) return out({ accepted: false, bid: 0, reason: "payout_under_min" }, { payout, long, pid: best.ping_id });
       const bid = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(payout * (long ? P(env, VU, "LONG_SHARE", 0.70) : 1 - P(env, VU, "MARGIN_PCT", 0.10)))));
-      if (payout - bid < P(env, VU, "MARGIN", 5)) return out({ accepted: false, bid: 0, reason: "below_floor" }, { payout, bid });
-      return out({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id }, { payout, buyer: best.id, ping_id: best.ping_id });
+      if (payout - bid < P(env, VU, "MARGIN", 5)) return out({ accepted: false, bid: 0, reason: "below_floor" }, { payout, bid, long, pid: best.ping_id });
+      return out({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id }, { payout, buyer: best.id, ping_id: best.ping_id, long, pid: best.ping_id });
     })().then(async ({ o, extra }) => {
-      if (db) { try { await db.prepare("UPDATE cs_inflight SET resp=?2 WHERE k=?1").bind(key, JSON.stringify({ ...o, _payout: extra.payout ?? null })).run(); } catch {} }
+      if (db) { try { await db.prepare("UPDATE cs_inflight SET resp=?2 WHERE k=?1").bind(key, JSON.stringify({ ...o, _payout: extra.payout ?? null, _long: !!extra.long, _pid: extra.pid || "" })).run(); } catch {} }
       await log(env, "ping", { vertical: params.vertical, caller, zip, ref: d.ref_id, accepted: o.accepted, reason: o.accepted ? "" : o.reason, payout: extra.payout, bid: o.accepted ? o.bid : extra.bid, buyer: extra.buyer, ping_id: extra.ping_id, td: extra.td, resp: extra.resp, ms: Date.now() - t0 });
       return o;
     });
     W(work);   // keeps running even if CallScaler stops waiting
+    if (quickBid) return J(quickBid);
     return J(await work);
       })();
     W(main);
@@ -119,9 +151,25 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
   }
 
   if (params.step === "accept") {
-    const pingId = String(d.request_id || d.ping_id || "");
+    let pingId = String(d.request_id || d.ping_id || "");
     L("in_accept", { caller, zip, ref: d.ref_id, resp: JSON.stringify(Object.fromEntries(Object.entries(d).filter(([k]) => !/caller|phone/i.test(k)))).slice(0, 400) });
     if (!pingId || !caller) return J({ accepted: false, reason: "missing request_id or caller" });
+    if (pingId.startsWith("q:")) {   // we won with an instant bid: check the live TrackDrive price before taking the call
+      const [, qc, qz, qb] = pingId.split(":"), key = `${params.vertical}|${qc}|${qz}`, db = env.LEADS_DB;   // our own id: q:<caller>:<zip>:<bid>
+      let live = null; const until = t0 + num(env.CS_ACCEPT_WAIT_MS, 4000);
+      while (Date.now() < until) {
+        const r2 = await db.prepare("SELECT resp FROM cs_inflight WHERE k=?1").bind(key).first().catch(() => null);
+        if (r2 && r2.resp) { live = JSON.parse(r2.resp); break; }
+        await new Promise((res) => setTimeout(res, 150));
+      }
+      const bid = +qb, pay = live ? +live._payout : NaN;
+      const room = live && live._pid && pay >= P(env, VU, "MIN_PAYOUT", 55) ? Math.floor(pay * (live._long ? P(env, VU, "LONG_SHARE", 0.70) : 1 - P(env, VU, "MARGIN_PCT", 0.10))) : -1;
+      if (!(bid > 0) || room < bid || pay - bid < P(env, VU, "MARGIN", 5)) {
+        L("accept", { caller, zip, ping_id: pingId, accepted: false, reason: !live ? "instant_no_live_price" : !live._pid ? "instant_no_buyer" : "instant_price_dropped", payout: isNaN(pay) ? null : pay, bid: isNaN(bid) ? null : bid, ms: Date.now() - t0 });
+        return J({ accepted: false, reason: "no_buyer" });
+      }
+      pingId = live._pid;
+    }
     const r = await td(`post/${cfg.endpoint}`, { ping_id: pingId, caller_id: caller, traffic_source_id: cfg.ts, trackdrive_number: cfg.number, sub_id: cfg.sub, zip });
     const ok = r.status >= 200 && r.status < 300 && r.j.success !== false;
     L("accept", { caller, zip, ping_id: pingId, accepted: ok, reason: ok ? "" : "trackdrive_post_failed", td: r.status, resp: JSON.stringify(r.j).slice(0, 500), ms: Date.now() - t0 });
@@ -144,7 +192,7 @@ export async function onRequestGet({ request, env, params }) {
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const et = (ts) => new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const money = (v) => (v == null ? "" : "$" + (+v).toFixed(2));
-  const WHY = { zip_not_on_list: "ZIP not on this trade's list", below_floor: "margin would be under $5", payout_under_min: "best buyer pays under $55", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s" };
+  const WHY = { zip_not_on_list: "ZIP not on this trade's list", below_floor: "margin would be under $5", payout_under_min: "best buyer pays under $55", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s", instant_no_buyer: "won, TrackDrive had no buyer: declined", instant_price_dropped: "won, live payout too low: declined", instant_no_live_price: "won, TrackDrive too slow: declined" };
   const tr = rows.map((r) => `<tr class="${r.accepted ? "ok" : "no"}"><td>${et(r.ts)}</td><td>${r.step}</td><td>${esc(r.zip)}</td><td>…${esc(String(r.caller).slice(-4))}</td><td>${r.accepted ? "✔" : "✘"}</td><td>${esc(r.accepted ? "" : WHY[r.reason] || r.reason)}</td><td>${money(r.payout)}</td><td>${money(r.bid)}</td><td>${r.payout != null && r.bid != null ? money(r.payout - r.bid) : ""}</td><td>${r.ms ?? ""}</td></tr>`).join("");
   const sum = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li><b>${n}</b> ${esc(k === "bid placed" ? "bid placed" : WHY[k] || k)}</li>`).join("");
   const html = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>CallScaler ${esc(params.vertical)} bridge</title>
