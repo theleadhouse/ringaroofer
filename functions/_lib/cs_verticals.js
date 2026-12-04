@@ -1,5 +1,7 @@
 /** CallScaler buying: one entry per trade. Shared by the bridge (functions/api/cs/[vertical]/[step].js) and the console (api/admin/calls.js). */
 import { HVAC_ZIPS } from "./cs_zips_hvac.js";
+import { PLUMBING_ZIPS } from "./cs_zips_plumbing.js";
+import { PEST_ZIPS } from "./cs_zips_pest.js";
 export const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
 
 export const TD = "https://the-lead-house-llc.trackdrive.com/api/v1/inbound_webhooks";
@@ -9,9 +11,9 @@ export const V = {
   // The TrackDrive roofing RTB endpoint name comes from the Cloudflare variable CS_ROOFING_ENDPOINT (until it is set, roofing pings answer "not_configured").
   // Plumbing: MyLocalPlumberPro, TrackDrive source 1127 "Oo&cslrp mylocalplumberpro.com", number 833-835-1569, offer "HS-P - Plumbing".
   // CallScaler is also one of our plumbing BUYERS: never sell a call bought from CallScaler back to CallScaler (exclude list below).
-  plumbing: { endpoint: "check_for_available_plumbing_buyers", ts: "1127", sub: "cslrp", number: "+18338351569", def: { MIN_BID: 50, MIN_PAYOUT: 63, MARGIN_PCT: 0.20, MARGIN: 0, LONG_SHARE: 0.80, MAX_BID: 1000 }, exclude: [] },   // Ankush, Dec 4: send CallScaler 80% of the buyer payout, keep 20%; no ceiling; skip if 80% is under CallScaler's base price
+  plumbing: { endpoint: "check_for_available_plumbing_buyers", ts: "1127", sub: "cslrp", number: "+18338351569", zips: PLUMBING_ZIPS, zipFilter: true, def: { MIN_BID: 50, MIN_PAYOUT: 63, MARGIN_PCT: 0.20, MARGIN: 0, LONG_SHARE: 0.80, MAX_BID: 1000 }, exclude: [] },   // Ankush, Dec 4: send CallScaler 80% of the buyer payout, keep 20%; no ceiling; skip if 80% is under CallScaler's base price
   // Pest: PestGuardCo, TrackDrive source 1130 "Oo&cslre pestguardco.com", number 855-424-9709, pest control offer. CallScaler pest minimum bid $35.
-  pest: { endpoint: "check_for_available_pest_buyers", ts: "1130", sub: "cslre", number: "+18554249709", def: { MIN_BID: 35, MIN_PAYOUT: 44, MARGIN_PCT: 0.20, MARGIN: 0, LONG_SHARE: 0.80, MAX_BID: 1000 }, exclude: [] },
+  pest: { endpoint: "check_for_available_pest_buyers", ts: "1130", sub: "cslre", number: "+18554249709", zips: PEST_ZIPS, zipFilter: true, def: { MIN_BID: 35, MIN_PAYOUT: 44, MARGIN_PCT: 0.20, MARGIN: 0, LONG_SHARE: 0.80, MAX_BID: 1000 }, exclude: [] },
   // Water damage: MyLocalWaterDamagePros, TrackDrive source 1124 "Oo&cslrw mylocalwaterdamagepros.com", number 844-990-0433, Water Damage offer.
   water: { endpoint: "check_for_available_agents_on_water", ts: "1124", sub: "cslrw", number: "+18449900433", def: { MIN_BID: 75, MIN_PAYOUT: 94, MARGIN_PCT: 0.20, MARGIN: 0, LONG_SHARE: 0.80, MAX_BID: 1000 }, exclude: [] },
   roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
@@ -22,6 +24,9 @@ export const P = (env, vert, name, d) => {
   const vd = (V[vert.toLowerCase()] || {}).def; if (vd && vd[name] !== undefined) return vd[name];   // trade default beats the shared HVAC setting
   return num(env[`CS_${name}`], d);
 };
+/** Is the ZIP list on for this trade? CS_<TRADE>_ZIP_FILTER "1"/"0" overrides; plumbing and pest default on; HVAC follows CS_ZIP_FILTER. */
+export const zipFilterOn = (env, vert) => { const c = V[vert] || {}, o = env[`CS_${vert.toUpperCase()}_ZIP_FILTER`];
+  if (o === "1" || o === "0") return o === "1" && !!c.zips; return !!c.zips && (c.zipFilter || (vert === "hvac" && env.CS_ZIP_FILTER === "1")); };
 export const NAMES = { hvac: "HVAC", plumbing: "Plumbing", pest: "Pest control", water: "Water damage", roofing: "Roofing" };
 /** The pricing rules in force for one trade (same logic the bridge uses). */
 export function rulesFor(env, vert) {
@@ -29,5 +34,5 @@ export function rulesFor(env, vert) {
   return { trade: vert, name: NAMES[vert] || vert, ts: c.ts, sub: c.sub, number: c.number,
     min_payout: P(env, VU, "MIN_PAYOUT", 55), share: 1 - P(env, VU, "MARGIN_PCT", 0.10), long_share: P(env, VU, "LONG_SHARE", 0.70),
     min_bid: P(env, VU, "MIN_BID", 50), max_bid: P(env, VU, "MAX_BID", 130), margin: P(env, VU, "MARGIN", 5),
-    paused: env.CS_PAUSED === "1" || env[`CS_${VU}_PAUSED`] === "1", zip_filter: vert === "hvac" && env.CS_ZIP_FILTER === "1" };
+    paused: env.CS_PAUSED === "1" || env[`CS_${VU}_PAUSED`] === "1", zip_filter: zipFilterOn(env, vert), zip_count: c.zips ? c.zips.size : 0 };
 }

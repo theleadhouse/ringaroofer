@@ -11,11 +11,12 @@
  *   CS_MARGIN_PCT   share of the payout we keep (default 0.10 = we bid 90%, lifted to CS_MIN_BID)   CS_MARGIN  never keep less than this (default 5)
  *   CS_MIN_BID      lowest bid (default 50 = CallScaler HVAC minimum)        CS_MAX_BID  highest bid (default 130)
  *   CS_LONG_SHARE   share of payout we bid when the buyer pays only after more than 90 s (default 0.70)
- *   CS_ZIP_FILTER   "1" = only ZIPs on the eLocal top-6,000 list (default off: nationwide)
+ *   CS_ZIP_FILTER   "1" = HVAC only pings ZIPs on its eLocal list (default off: nationwide)
+ *   CS_<TRADE>_ZIP_FILTER "1"/"0" turns a trade's ZIP list on/off (plumbing and pest are on by default)
  *   CS_BUYER_IDS    optional comma list of TrackDrive buyer ids allowed (e.g. only the eLocal buyers)
  *   CS_PAUSED       "1" rejects every ping (instant off switch)
  */
-import { V, P, TD, num } from "../../../_lib/cs_verticals.js";
+import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
@@ -65,7 +66,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     if (env.CS_PAUSED === "1" || env[`CS_${VU}_PAUSED`] === "1") return quick({ accepted: false, bid: 0, reason: "paused" });
     if (!cfg.endpoint || !cfg.ts || !cfg.number) return quick({ accepted: false, bid: 0, reason: "not_configured" });
     if (!caller || !/^\d{5}$/.test(zip)) return quick({ accepted: false, bid: 0, reason: !caller ? "missing_caller" : "missing_zip" });
-    if (env.CS_ZIP_FILTER === "1" && cfg.zips && !cfg.zips.has(zip)) return quick({ accepted: false, bid: 0, reason: "zip_not_on_list" });
+    if (zipFilterOn(env, params.vertical) && !cfg.zips.has(zip)) return quick({ accepted: false, bid: 0, reason: "zip_not_on_list" });
     let first = true;
     if (db) {
       try {
@@ -143,7 +144,7 @@ export async function onRequestGet({ request, env, params }) {
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const et = (ts) => new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const money = (v) => (v == null ? "" : "$" + (+v).toFixed(2));
-  const WHY = { zip_not_on_list: "ZIP not in our top-6,000 list", below_floor: "margin would be under $5", payout_under_min: "best buyer pays under $55", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s" };
+  const WHY = { zip_not_on_list: "ZIP not on this trade's list", below_floor: "margin would be under $5", payout_under_min: "best buyer pays under $55", no_buyer: "no TrackDrive buyer available", trackdrive_error: "TrackDrive didn't answer", paused: "bridge paused", missing_caller: "no caller number", missing_zip: "no ZIP", buyer_duration_over_90: "buyer needs more than 90 s" };
   const tr = rows.map((r) => `<tr class="${r.accepted ? "ok" : "no"}"><td>${et(r.ts)}</td><td>${r.step}</td><td>${esc(r.zip)}</td><td>…${esc(String(r.caller).slice(-4))}</td><td>${r.accepted ? "✔" : "✘"}</td><td>${esc(r.accepted ? "" : WHY[r.reason] || r.reason)}</td><td>${money(r.payout)}</td><td>${money(r.bid)}</td><td>${r.payout != null && r.bid != null ? money(r.payout - r.bid) : ""}</td><td>${r.ms ?? ""}</td></tr>`).join("");
   const sum = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li><b>${n}</b> ${esc(k === "bid placed" ? "bid placed" : WHY[k] || k)}</li>`).join("");
   const html = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>CallScaler ${esc(params.vertical)} bridge</title>
