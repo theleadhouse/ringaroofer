@@ -103,7 +103,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     const work = (async () => {
       const out = (o, extra = {}) => ({ o, extra });
       const r = await td(`ping/${cfg.endpoint}`, { traffic_source_id: cfg.ts, caller_id: caller, zip, trackdrive_number: cfg.number, sub_id: cfg.sub });
-      const allow = (env[`CS_${VU}_BUYER_IDS`] || env.CS_BUYER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const allow = (env[`CS_${VU}_BUYER_IDS`] || (VU === "HVAC" ? env.CS_BUYER_IDS : "") || "")   // CS_BUYER_IDS is the HVAC list; other trades use CS_<TRADE>_BUYER_IDS
+      .split(",").map((x) => x.trim()).filter(Boolean);
       const buyers = (r.j.buyers || []).filter((b) => b.ping_id && +b.offer_conversion_payout > 0 && (!allow.length || allow.includes(String(b.id))));
       if (!buyers.length) return out({ accepted: false, bid: 0, reason: r.status === 200 ? "no_buyer" : "trackdrive_error" }, { td: r.status, resp: JSON.stringify(r.j).slice(0, 400) });
       const best = buyers.sort((x, y) => y.offer_conversion_payout - x.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
