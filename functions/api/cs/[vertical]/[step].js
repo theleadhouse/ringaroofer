@@ -22,7 +22,7 @@ const V = {
   hvac: { endpoint: "check_for_available_hvac_buyers", ts: "1122", sub: "csrl", number: "+18445113573", zips: HVAC_ZIPS },
   // RingARoofer: TrackDrive traffic source 1146 "Oo&cslrr ringaroofer.com", number 888-261-1486, offer "roofers - Roofing".
   // The TrackDrive roofing RTB endpoint name comes from the Cloudflare variable CS_ROOFING_ENDPOINT (until it is set, roofing pings answer "not_configured").
-  roofing: { endpoint: "", ts: "1146", sub: "csrl", number: "+18882611486" },
+  roofing: { endpoint: "", ts: "1146", sub: "cslrr", number: "+18882611486" },
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
 const P = (env, vert, name, d) => { const v = env[`CS_${vert.toUpperCase()}_${name}`]; return num(v === undefined || v === "" ? env[`CS_${name}`] : v, d); };

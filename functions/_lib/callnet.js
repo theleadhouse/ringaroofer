@@ -5,7 +5,7 @@ export const SOURCES = [
     path: "CallScaler pings our bridge → priced live by TrackDrive buyers → won calls land on TrackDrive source 1122 (sub ID csrl)",
     hours: "Mon–Fri · Eastern", note: "CallScaler bills at 90 s connected." },
   { id: "callscaler-buy-roofing", name: "CallScaler Marketplace · Roofing", kind: "Marketplace", role: "We buy calls", trades: ["Roofing"], status: "setup",
-    path: "CallScaler pings /api/cs/roofing/ping → priced live by TrackDrive roofing buyers → won calls land on TrackDrive source 1146 (RingARoofer, 888-261-1486, sub ID csrl)",
+    path: "CallScaler pings /api/cs/roofing/ping → priced live by TrackDrive roofing buyers → won calls land on TrackDrive source 1146 (RingARoofer, 888-261-1486, sub ID cslrr)",
     hours: "Buyer hours · Eastern", note: "Waiting on the TrackDrive roofing RTB endpoint (CS_ROOFING_ENDPOINT) and the CallScaler roofing buy campaign." },
   { id: "own-sites", name: "Our sites", kind: "Owned", role: "Calls from our own websites and ads", trades: ["HVAC", "Plumbing", "Pest control", "Roofing", "Water damage", "Bath", "Gutters", "Fire"], status: "live",
     path: "Site phone numbers → TrackDrive offers by trade", hours: "Buyer hours", note: "Google/Bing ads run per site." },
