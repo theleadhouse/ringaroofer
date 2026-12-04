@@ -56,7 +56,8 @@ export async function onRequestGet({ request, env }) {
     spend: r2(sum(won, "bid")), revenue: r2(sum(won, "payout")), margin: r2(sum(won, "payout") - sum(won, "bid")),
     avg_bid: bids.length ? r2(sum(bids, "bid") / bids.length) : 0, avg_payout_seen: pings.some((r) => r.payout != null) ? r2(sum(pings.filter((r) => r.payout != null), "payout") / pings.filter((r) => r.payout != null).length) : 0,
     per_min: span > 1 ? r2(pings.length / span) : pings.length, avg_ms: pings.length ? Math.round(sum(pings, "ms") / pings.length) : 0, last: pings[0] ? pings[0].ts : null };
-    const latest = rows.filter((r) => r.step !== "in").slice(0, 500).map((r) => ({ ts: r.ts, vertical: r.vertical, step: r.step, zip: r.zip, caller: String(r.caller || "").slice(-4), accepted: r.accepted, reason: r.reason, td: r.reason === "no_buyer" ? tdOf(r) : "", payout: r.payout, bid: r.bid, ms: r.ms }));
+    const refOf = (r) => { try { return String(JSON.parse(r.extra || "{}").ref || "").slice(0, 60); } catch { return ""; } };
+  const latest = rows.filter((r) => r.step !== "in").slice(0, 500).map((r) => ({ ref: refOf(r), ts: r.ts, vertical: r.vertical, step: r.step, zip: r.zip, caller: String(r.caller || "").slice(-4), accepted: r.accepted, reason: r.reason, td: r.reason === "no_buyer" ? tdOf(r) : "", payout: r.payout, bid: r.bid, ms: r.ms }));
   return J({ from: R.from, to: R.to, single: R.single, vertical: vv, trades, rules: rules || rulesFor(env, "hvac"), network: { sources: SOURCES, buyers: BUYERS }, totals, reasons, tdWhy, series: Object.values(series).sort((a, b) => (a.k > b.k ? 1 : -1)), bands, zips,
     won: won.slice(0, 100).map((r) => ({ ts: r.ts, zip: r.zip, caller: String(r.caller || "").slice(-4), payout: r.payout, bid: r.bid, buyer: r.buyer })), latest });
 }

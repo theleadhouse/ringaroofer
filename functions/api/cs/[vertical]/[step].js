@@ -56,7 +56,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
   if (params.step === "ping") {
     // Whole flow inside waitUntil: a CallScaler hang-up (~1 s) never cuts the pricing or the log short.
     const main = (async () => {
-    L("in", { caller, zip, ref: d.ref_id });
+    L("in", { caller, zip, ref: d.ref_id, resp: JSON.stringify(Object.fromEntries(Object.entries(d).filter(([k]) => !/caller|phone/i.test(k)))).slice(0, 400) });
     // CallScaler gives each ping ~1 s, then re-sends the same call. TrackDrive + eLocal can take 1-3 s.
     // So: price each caller+ZIP ONCE, keep working after CallScaler hangs up (waitUntil), store the answer,
     // and let the re-sent copy pick the stored answer up instantly.
@@ -119,6 +119,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
 
   if (params.step === "accept") {
     const pingId = String(d.request_id || d.ping_id || "");
+    L("in_accept", { caller, zip, ref: d.ref_id, resp: JSON.stringify(Object.fromEntries(Object.entries(d).filter(([k]) => !/caller|phone/i.test(k)))).slice(0, 400) });
     if (!pingId || !caller) return J({ accepted: false, reason: "missing request_id or caller" });
     const r = await td(`post/${cfg.endpoint}`, { ping_id: pingId, caller_id: caller, traffic_source_id: cfg.ts, trackdrive_number: cfg.number, sub_id: cfg.sub, zip });
     const ok = r.status >= 200 && r.status < 300 && r.j.success !== false;
