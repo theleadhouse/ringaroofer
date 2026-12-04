@@ -7,11 +7,13 @@
  *   RESEND_API_KEY + LEAD_EMAIL_TO (+ LEAD_EMAIL_FROM)   email copy of each lead via Resend
  * At least one destination must be set, or the form returns an error and asks people to call.
  */
+import { formGuard } from "../_lib/ratelimit.js";
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 export async function onRequestPost({ request, env }) {
   const origin = request.headers.get("Origin") || "";
   if (origin && !/^https:\/\/(www\.)?ringaroofer\.com$|\.pages\.dev$/.test(origin)) return J({ error: "origin" }, 403);
+  { const g = await formGuard(request, env, "lead", { perMin: 2, perHour: 4, perDay: 8 }); if (g) return J({ error: g.error }, g.status); }
   let d; try { d = await request.json(); } catch { return J({ error: "bad request" }, 400); }
   if (d.website) return J({ ok: true });                       // honeypot: pretend success
   if ((+d.elapsed_ms || 0) < 3000) return J({ error: "too fast" }, 400);

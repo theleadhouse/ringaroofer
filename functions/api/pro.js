@@ -5,6 +5,7 @@
  *   PRO_WEBHOOK_TOKEN  optional shared token, sent as "token" in the JSON body
  * No secrets live in this file.
  */
+import { formGuard } from "../_lib/ratelimit.js";
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const S = (v, n = 120) => String(v == null ? "" : v).trim().slice(0, n);
 const ALLOWED = /^https:\/\/(www\.)?ringaroofer\.com$|\.pages\.dev$/;
@@ -12,6 +13,7 @@ const ALLOWED = /^https:\/\/(www\.)?ringaroofer\.com$|\.pages\.dev$/;
 export async function onRequestPost({ request, env }) {
   const origin = request.headers.get("Origin") || "";
   if (origin && !ALLOWED.test(origin)) return J({ error: "origin" }, 403);
+  { const g = await formGuard(request, env, "pro", { perMin: 2, perHour: 4, perDay: 8 }); if (g) return J({ error: g.error }, g.status); }
   let d; try { d = await request.json(); } catch { return J({ error: "bad request" }, 400); }
   if (d.website) return J({ ok: true });                                   // honeypot
   if ((+d.elapsed_ms || 0) < 4000) return J({ error: "too fast" }, 400);

@@ -11,6 +11,7 @@
  *   SBB_USER + SBB_PASS (+ SBB_SRC, SBB_PUB_ID, SBB_LIVE, SBB_MIN_PRICE)  LoanBright/SBBnet roofing ping-post (see functions/_lib/sbb.js)
  *   LEADS              optional KV binding: keeps a 90-day backup log of every lead + the platform's response
  */
+import { formGuard } from "../_lib/ratelimit.js";
 import { zipPlace } from "../_lib/sbb.js";
 import { sell, loadModes, BUYERS } from "../_lib/buyers.js";
 import { logLead, sourceOf } from "../_lib/leadlog.js";
@@ -30,6 +31,7 @@ export async function onRequestPost(ctx) {
 async function handle({ request, env }) {
   const origin = request.headers.get("Origin") || "";
   if (origin && !ALLOWED.test(origin)) return J({ error: "origin" }, 403);
+  { const g = await formGuard(request, env, "quote", { perMin: 2, perHour: 4, perDay: 8 }); if (g) return J({ error: g.error }, g.status); }
   let d; try { d = await request.json(); } catch { return J({ error: "bad request" }, 400); }
   if (d.website) return J({ ok: true });                                  // honeypot
   if ((+d.elapsed_ms || 0) < 4000) return J({ error: "too fast" }, 400);  // humans need > 4s for 3 steps

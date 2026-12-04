@@ -1,4 +1,5 @@
 /** POST /api/access (also /v1/access) — "Request access" form on homeproradar.com/exchange/. Saved to D1 (shown on the Lead Desk). */
+import { formGuard } from "../_lib/ratelimit.js";
 import { init } from "../_lib/leadlog.js";
 const ORIGINS = /^https:\/\/(www\.)?homeproradar\.com$|^https:\/\/(www\.)?housefirecleanup\.com$|\.pages\.dev$|^https:\/\/ringaroofer\.com$/;
 const H = (o) => ({ "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": o && ORIGINS.test(o) ? o : "https://homeproradar.com", "Vary": "Origin" });
@@ -7,6 +8,7 @@ export const onRequestOptions = ({ request }) => new Response(null, { headers: {
 export async function onRequestPost({ request, env }) {
   const o = request.headers.get("Origin") || "", J = (x, s = 200) => new Response(JSON.stringify(x), { status: s, headers: H(o) });
   if (o && !ORIGINS.test(o)) return J({ ok: false, error: "origin" }, 403);
+  { const g = await formGuard(request, env, "access", { perMin: 2, perHour: 5, perDay: 10 }); if (g) return J({ ok: false, error: g.error }, g.status); }
   if (!env.LEADS_DB) return J({ ok: false, error: "not ready" }, 503);
   let d; try { d = await request.json(); } catch { return J({ ok: false, error: "bad json" }, 400); }
   if (d.website_url) return J({ ok: true });                                   // honeypot

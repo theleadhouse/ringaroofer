@@ -1,6 +1,7 @@
 /**
  * CallScaler -> TrackDrive bridge (we BUY calls on the CallScaler Marketplace and resell them to our TrackDrive buyers).
  *   POST /api/cs/hvac/ping    CallScaler ping  {caller, zip, ref_id}      -> {accepted, bid, phone_number, request_id}
+ *   (same for /api/cs/roofing/… — RingARoofer, TrackDrive source 1146)
  *   POST /api/cs/hvac/accept  CallScaler accept {caller, zip, request_id} -> posts to TrackDrive, returns the number to dial
  * Flow: ZIP must be on our list -> TrackDrive RTB ping (live buyer payout) -> bid = payout minus our margin, never under the floor.
  * Calls land on traffic source 1122 tagged sub_id=csrl, so they can be filtered in TrackDrive.
@@ -19,7 +20,12 @@ import { HVAC_ZIPS } from "../../../_lib/cs_zips_hvac.js";
 const TD = "https://the-lead-house-llc.trackdrive.com/api/v1/inbound_webhooks";
 const V = {
   hvac: { endpoint: "check_for_available_hvac_buyers", ts: "1122", sub: "csrl", number: "+18445113573", zips: HVAC_ZIPS },
+  // RingARoofer: TrackDrive traffic source 1146 "Oo&cslrr ringaroofer.com", number 888-261-1486, offer "roofers - Roofing".
+  // The TrackDrive roofing RTB endpoint name comes from the Cloudflare variable CS_ROOFING_ENDPOINT (until it is set, roofing pings answer "not_configured").
+  roofing: { endpoint: "", ts: "1146", sub: "csrl", number: "+18882611486" },
 };
+// Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
+const P = (env, vert, name, d) => { const v = env[`CS_${vert.toUpperCase()}_${name}`]; return num(v === undefined || v === "" ? env[`CS_${name}`] : v, d); };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
 const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
@@ -50,8 +56,9 @@ async function log(env, kind, row) {
 }
 
 export async function onRequestPost({ request, env, params, waitUntil }) {
-  const cfg = V[params.vertical];
-  if (!cfg) return J({ accepted: false, reason: "unknown vertical" }, 404);
+  const base = V[params.vertical];
+  if (!base) return J({ accepted: false, reason: "unknown vertical" }, 404);
+  const VU = params.vertical.toUpperCase(), cfg = { ...base, endpoint: env[`CS_${VU}_ENDPOINT`] || base.endpoint };
   if (!env.CS_BRIDGE_KEY || request.headers.get("X-Bridge-Key") !== env.CS_BRIDGE_KEY) return J({ accepted: false, reason: "unauthorized" }, 401);
   const d = await body(request), caller = e164(d.caller || d.caller_id), zip = String(d.zip || d.zip_code || "").slice(0, 5);
   const t0 = Date.now(), W = (p) => (waitUntil ? waitUntil(p) : p), L = (k, row) => W(log(env, k, { vertical: params.vertical, ...row }));
@@ -65,7 +72,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     // and let the re-sent copy pick the stored answer up instantly.
     const db = env.LEADS_DB, key = `${params.vertical}|${caller}|${zip}`;
     const quick = (o) => J(o);
-    if (env.CS_PAUSED === "1") return quick({ accepted: false, bid: 0, reason: "paused" });
+    if (env.CS_PAUSED === "1" || env[`CS_${VU}_PAUSED`] === "1") return quick({ accepted: false, bid: 0, reason: "paused" });
+    if (!cfg.endpoint) return quick({ accepted: false, bid: 0, reason: "not_configured" });
     if (!caller || !/^\d{5}$/.test(zip)) return quick({ accepted: false, bid: 0, reason: !caller ? "missing_caller" : "missing_zip" });
     if (env.CS_ZIP_FILTER === "1" && cfg.zips && !cfg.zips.has(zip)) return quick({ accepted: false, bid: 0, reason: "zip_not_on_list" });
     let first = true;
@@ -95,15 +103,15 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     const work = (async () => {
       const out = (o, extra = {}) => ({ o, extra });
       const r = await td(`ping/${cfg.endpoint}`, { traffic_source_id: cfg.ts, caller_id: caller, zip, trackdrive_number: cfg.number, sub_id: cfg.sub });
-      const allow = (env.CS_BUYER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const allow = (env[`CS_${VU}_BUYER_IDS`] || env.CS_BUYER_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
       const buyers = (r.j.buyers || []).filter((b) => b.ping_id && +b.offer_conversion_payout > 0 && (!allow.length || allow.includes(String(b.id))));
       if (!buyers.length) return out({ accepted: false, bid: 0, reason: r.status === 200 ? "no_buyer" : "trackdrive_error" }, { td: r.status, resp: JSON.stringify(r.j).slice(0, 400) });
       const best = buyers.sort((x, y) => y.offer_conversion_payout - x.offer_conversion_payout)[0], payout = +best.offer_conversion_payout;
       // CallScaler bills us at 90 s. A buyer that only pays after longer (eLocal: 130 s) is worth less to us: bid a smaller share.
       const long = +best.current_conversion_duration > 90;
-      if (payout < num(env.CS_MIN_PAYOUT, 55)) return out({ accepted: false, bid: 0, reason: "payout_under_min" }, { payout });
-      const bid = Math.min(num(env.CS_MAX_BID, 130), Math.max(num(env.CS_MIN_BID, 50), Math.floor(payout * (long ? num(env.CS_LONG_SHARE, 0.70) : 1 - num(env.CS_MARGIN_PCT, 0.10)))));
-      if (payout - bid < num(env.CS_MARGIN, 5)) return out({ accepted: false, bid: 0, reason: "below_floor" }, { payout, bid });
+      if (payout < P(env, VU, "MIN_PAYOUT", 55)) return out({ accepted: false, bid: 0, reason: "payout_under_min" }, { payout });
+      const bid = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(payout * (long ? P(env, VU, "LONG_SHARE", 0.70) : 1 - P(env, VU, "MARGIN_PCT", 0.10)))));
+      if (payout - bid < P(env, VU, "MARGIN", 5)) return out({ accepted: false, bid: 0, reason: "below_floor" }, { payout, bid });
       return out({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id }, { payout, buyer: best.id, ping_id: best.ping_id });
     })().then(async ({ o, extra }) => {
       if (db) { try { await db.prepare("UPDATE cs_inflight SET resp=?2 WHERE k=?1").bind(key, JSON.stringify({ ...o, _payout: extra.payout ?? null })).run(); } catch {} }
