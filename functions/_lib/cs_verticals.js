@@ -13,7 +13,7 @@ export const V = {
   // Pest: PestGuardCo, TrackDrive source 1130 "Oo&cslre pestguardco.com", number 855-424-9709, pest control offer. CallScaler pest minimum bid $35.
   pest: { endpoint: "check_for_available_pest_buyers", ts: "1130", sub: "cslre", number: "+18554249709", def: { MIN_BID: 35, MIN_PAYOUT: 45, MARGIN_PCT: 0.22, MARGIN: 10, LONG_SHARE: 0.70 }, exclude: [] },
   // Water damage: MyLocalWaterDamagePros, TrackDrive source 1124 "Oo&cslrw mylocalwaterdamagepros.com", number 844-990-0433, Water Damage offer.
-  water: { endpoint: "check_for_available_water_damage_buyers", ts: "1124", sub: "cslrw", number: "+18449900433", def: { MIN_BID: 50, MIN_PAYOUT: 65, MARGIN_PCT: 0.22, MARGIN: 12, LONG_SHARE: 0.70 }, exclude: [] },
+  water: { endpoint: "check_for_available_water_damage_buyers", ts: "1124", sub: "cslrw", number: "+18449900433", def: { MIN_BID: 75, MIN_PAYOUT: 97, MARGIN_PCT: 0.22, MARGIN: 12, LONG_SHARE: 0.70 }, exclude: [] },
   roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
