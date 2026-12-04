@@ -22,10 +22,14 @@ const V = {
   hvac: { endpoint: "check_for_available_hvac_buyers", ts: "1122", sub: "csrl", number: "+18445113573", zips: HVAC_ZIPS },
   // RingARoofer: TrackDrive traffic source 1146 "Oo&cslrr ringaroofer.com", number 888-261-1486, offer "roofers - Roofing".
   // The TrackDrive roofing RTB endpoint name comes from the Cloudflare variable CS_ROOFING_ENDPOINT (until it is set, roofing pings answer "not_configured").
-  roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486" },
+  roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
-const P = (env, vert, name, d) => { const v = env[`CS_${vert.toUpperCase()}_${name}`]; return num(v === undefined || v === "" ? env[`CS_${name}`] : v, d); };
+const P = (env, vert, name, d) => {
+  const v = env[`CS_${vert.toUpperCase()}_${name}`]; if (v !== undefined && v !== "") return num(v, d);
+  const vd = (V[vert.toLowerCase()] || {}).def; if (vd && vd[name] !== undefined) return vd[name];   // trade default beats the shared HVAC setting
+  return num(env[`CS_${name}`], d);
+};
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
 const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
