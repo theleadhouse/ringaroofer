@@ -131,7 +131,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     }
     let quickBid = null;
     if (db && instantOn(env, params.vertical)) {
-      const focus = focusOn(env, params.vertical), ref = (focus ? FOCUS[params.vertical].get(zip) : undefined) || (await priceBook(env, params.vertical, W)).get(zip);   // focus ZIPs: expected payout from all bid data
+      const focus = focusOn(env, params.vertical), ref = (focus && params.vertical !== "plumbing" ? FOCUS[params.vertical].get(zip) : undefined) ||   // plumbing: eLocal estimates won 14 auctions with no TrackDrive buyer behind them (Dec 8), so plumbing bids only on real prices
+        (await priceBook(env, params.vertical, W)).get(zip);   // focus ZIPs: expected payout from all bid data
       if (ref && ref >= P(env, VU, "MIN_BID", 50)) {   // any expected price at or above CallScaler's minimum
         const share = focus ? P(env, VU, "FOCUS_SHARE", 1.0) : P(env, VU, "INSTANT_SHARE", 1.0);   // Dec 8 (Ankush): bid 100% of the price TrackDrive gives the source; TrackDrive keeps its 10% when the call sells
         const cap = focus ? P(env, VU, "FOCUS_MAX_BID", params.vertical === "plumbing" ? 100 : 130) : P(env, VU, "MAX_BID", 130);   // plumbing: highest real TrackDrive price seen is ~$119
