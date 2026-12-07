@@ -76,7 +76,14 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
   const base = V[params.vertical];
   if (!base) return J({ accepted: false, reason: "unknown vertical" }, 404);
   const VU = params.vertical.toUpperCase(), cfg = { ...base, endpoint: env[`CS_${VU}_ENDPOINT`] || base.endpoint };
-  if (!env.CS_BRIDGE_KEY || request.headers.get("X-Bridge-Key") !== env.CS_BRIDGE_KEY) return J({ accepted: false, reason: "unauthorized" }, 401);
+  if (!env.CS_BRIDGE_KEY || request.headers.get("X-Bridge-Key") !== env.CS_BRIDGE_KEY) {
+    if (params.step === "accept") {   // log refused accepts too, so a won call never goes unseen
+      const raw = await request.clone().text().catch(() => "");
+      const w = log(env, "accept_unauth", { vertical: params.vertical, caller: "", zip: "", accepted: false, reason: "no/wrong X-Bridge-Key", resp: raw.replace(/\+?\d{10,11}/g, "…").slice(0, 300) });
+      waitUntil ? waitUntil(w) : await w;
+    }
+    return J({ accepted: false, reason: "unauthorized" }, 401);
+  }
   if ((params.step === "ping" || params.step === "accept") && !(await isOn(env, `cs-buy:${params.vertical}`))) return J({ accepted: false, bid: 0, reason: "paused" });   // switched off in the console: no TrackDrive ping, no log
   const d = await body(request), caller = e164(d.caller || d.caller_id), zip = String(d.zip || d.zip_code || "").slice(0, 5);
   const t0 = Date.now(), W = (p) => (waitUntil ? waitUntil(p) : p), L = (k, row) => W(log(env, k, { vertical: params.vertical, ...row }));
