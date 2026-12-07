@@ -1,6 +1,6 @@
 /**
  * CallScaler -> TrackDrive bridge (we BUY calls on the CallScaler Marketplace and resell them to our TrackDrive buyers).
- *   POST /api/cs/hvac/ping    CallScaler ping  {caller, zip, ref_id}      -> {accepted, bid, phone_number, request_id}
+ *   POST /api/cs/hvac/ping    CallScaler ping  {caller, zip, ref_id}      -> {accepted, bid, request_id}   (number only on accept)
  *   (same for /api/cs/roofing/… — RingARoofer, TrackDrive source 1146)
  *   POST /api/cs/hvac/accept  CallScaler accept {caller, zip, request_id} -> posts to TrackDrive, returns the number to dial
  * Flow: ZIP must be on our list -> TrackDrive RTB ping (live buyer payout) -> bid = payout minus our margin, never under the floor.
@@ -76,6 +76,10 @@ async function loadBook(env, vert) {
   PC[vert] = { at: Date.now(), zips };
   return zips;
 }
+// Two-step: give CallScaler our number only on the ACCEPT, not on the ping. If the ping already carries a routable number,
+// CallScaler can skip the accept and send the call straight away (that is what happened on Dec 7), so our live TrackDrive
+// check before taking the call never runs. CS_NUMBER_ON_PING="1" restores the old behaviour.
+const numOnPing = (env) => env.CS_NUMBER_ON_PING === "1";
 const instantOn = (env, vert) => (env[`CS_${vert.toUpperCase()}_INSTANT`] ?? (["hvac", "water", "plumbing"].includes(vert) ? "1" : "0")) === "1";
 // Water and plumbing: bid instantly only in ZIPs where TrackDrive buyers priced CallScaler callers 2+ times in 14 days (price book);
 // every other caller is priced in the background and we answer no, so new ZIPs earn their way in. CS_<TRADE>_PROVEN_ONLY="0" turns this off.
@@ -132,7 +136,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
         const share = focus ? P(env, VU, "FOCUS_SHARE", 1.0) : P(env, VU, "INSTANT_SHARE", 1.0);   // Dec 8 (Ankush): bid 100% of the price TrackDrive gives the source; TrackDrive keeps its 10% when the call sells
         const cap = focus ? P(env, VU, "FOCUS_MAX_BID", params.vertical === "plumbing" ? 100 : 130) : P(env, VU, "MAX_BID", 130);   // plumbing: highest real TrackDrive price seen is ~$119
         const b = Math.min(cap, Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * share)));
-        if (b <= ref) quickBid = { accepted: true, bid: b, phone_number: cfg.number, request_id: `q:${caller}:${zip}:${b}` };
+        if (b <= ref) quickBid = { accepted: true, bid: b, ...(numOnPing(env) ? { phone_number: cfg.number } : {}), request_id: `q:${caller}:${zip}:${b}` };
       }
     }
     if (quickBid) {   // answer now; the first copy still prices the call live in the background
@@ -165,7 +169,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
       if (payout < P(env, VU, "MIN_PAYOUT", 55)) return out({ accepted: false, bid: 0, reason: "payout_under_min" }, { payout, long, pid: best.ping_id });
       const bid = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(payout * (long ? P(env, VU, "LONG_SHARE", 0.70) : 1 - P(env, VU, "MARGIN_PCT", 0.10)))));
       if (payout - bid < P(env, VU, "MARGIN", 5)) return out({ accepted: false, bid: 0, reason: "below_floor" }, { payout, bid, long, pid: best.ping_id });
-      return out({ accepted: true, bid, phone_number: cfg.number, request_id: best.ping_id }, { payout, buyer: best.id, ping_id: best.ping_id, long, pid: best.ping_id });
+      return out({ accepted: true, bid, ...(numOnPing(env) ? { phone_number: cfg.number } : {}), request_id: best.ping_id }, { payout, buyer: best.id, ping_id: best.ping_id, long, pid: best.ping_id });
     })().then(async ({ o, extra }) => {
       if (db) { try { await db.prepare("UPDATE cs_inflight SET resp=?2 WHERE k=?1").bind(key, JSON.stringify({ ...o, _payout: extra.payout ?? null, _long: !!extra.long, _pid: extra.pid || "" })).run(); } catch {} }
       await log(env, "ping", { vertical: params.vertical, caller, zip, ref: d.ref_id, accepted: o.accepted, reason: o.accepted ? "" : o.reason, payout: extra.payout, bid: o.accepted ? o.bid : extra.bid, buyer: extra.buyer, ping_id: extra.ping_id, td: extra.td, resp: extra.resp, ms: Date.now() - t0 });
