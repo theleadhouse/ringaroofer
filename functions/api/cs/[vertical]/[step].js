@@ -128,11 +128,11 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     let quickBid = null;
     if (db && instantOn(env, params.vertical)) {
       const focus = focusOn(env, params.vertical), ref = (focus ? FOCUS[params.vertical].get(zip) : undefined) || (await priceBook(env, params.vertical, W)).get(zip);   // focus ZIPs: expected payout from all bid data
-      if (ref && ref >= P(env, VU, "MIN_PAYOUT", 55)) {
-        const share = focus ? P(env, VU, "FOCUS_SHARE", 0.88) : P(env, VU, "INSTANT_SHARE", 0.80);   // focus ZIPs: bid up to our normal 12% margin
+      if (ref && ref >= P(env, VU, "MIN_BID", 50)) {   // any expected price at or above CallScaler's minimum
+        const share = focus ? P(env, VU, "FOCUS_SHARE", 1.0) : P(env, VU, "INSTANT_SHARE", 1.0);   // Dec 8 (Ankush): bid 100% of the price TrackDrive gives the source; TrackDrive keeps its 10% when the call sells
         const cap = focus ? P(env, VU, "FOCUS_MAX_BID", params.vertical === "plumbing" ? 100 : 130) : P(env, VU, "MAX_BID", 130);   // plumbing: highest real TrackDrive price seen is ~$119
         const b = Math.min(cap, Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * share)));
-        if (ref - b >= P(env, VU, "MARGIN", 5)) quickBid = { accepted: true, bid: b, phone_number: cfg.number, request_id: `q:${caller}:${zip}:${b}` };
+        if (b <= ref) quickBid = { accepted: true, bid: b, phone_number: cfg.number, request_id: `q:${caller}:${zip}:${b}` };
       }
     }
     if (quickBid) {   // answer now; the first copy still prices the call live in the background
@@ -193,8 +193,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
         await new Promise((res) => setTimeout(res, 150));
       }
       const bid = +qb, pay = live ? +live._payout : NaN;
-      const room = live && live._pid && pay >= P(env, VU, "MIN_PAYOUT", 55) ? Math.floor(pay * (live._long ? P(env, VU, "LONG_SHARE", 0.70) : 1 - P(env, VU, "MARGIN_PCT", 0.10))) : -1;
-      if (!(bid > 0) || room < bid || pay - bid < P(env, VU, "MARGIN", 5)) {
+      const room = live && live._pid && pay >= P(env, VU, "MIN_BID", 50) ? Math.floor(pay * (live._long ? P(env, VU, "LONG_SHARE", 0.70) : 1)) : -1;   // pay = TrackDrive's 90% figure, so bidding up to it still leaves TrackDrive's 10%
+      if (!(bid > 0) || room < bid) {
         L("accept", { caller, zip, ping_id: pingId, accepted: false, reason: !live ? "instant_no_live_price" : !live._pid ? "instant_no_buyer" : "instant_price_dropped", payout: isNaN(pay) ? null : pay, bid: isNaN(bid) ? null : bid, ms: Date.now() - t0 });
         return J({ accepted: false, reason: "no_buyer" });
       }
