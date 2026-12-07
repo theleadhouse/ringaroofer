@@ -19,7 +19,7 @@
 import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
 import { isOn } from "../../../_lib/switches.js";
 import { FOCUS_HVAC } from "../../../_lib/cs_focus_hvac.js";
-const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the 1,617 ZIPs with the deepest, steadiest buyer bids
+const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the 2,487 ZIPs scored on all bid data
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
@@ -110,7 +110,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     }
     let quickBid = null;
     if (db && instantOn(env, params.vertical)) {
-      const focus = focusOn(env, params.vertical), ref = (focus ? FOCUS_HVAC.get(zip) : undefined) || (await priceBook(env, params.vertical, W)).get(zip);   // focus ZIPs: lowest payout seen, or 55% of eLocal's 2nd bid
+      const focus = focusOn(env, params.vertical), ref = (focus ? FOCUS_HVAC.get(zip) : undefined) || (await priceBook(env, params.vertical, W)).get(zip);   // focus ZIPs: expected payout from all bid data
       if (ref && ref >= P(env, VU, "MIN_PAYOUT", 55)) {
         const share = focus ? P(env, VU, "FOCUS_SHARE", 0.88) : P(env, VU, "INSTANT_SHARE", 0.80);   // focus ZIPs: bid up to our normal 12% margin
         const b = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * share)));
