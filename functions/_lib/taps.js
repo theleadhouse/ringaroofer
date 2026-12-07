@@ -5,7 +5,8 @@
  * paths: where the bid, the yes/no, the reason and the required call length sit in that buyer's answer (first match wins; a.b = nested, buyers.0.x = first item).
  */
 export const TAPS = {
-  "cs-hvac": { buyer: "CallScaler", trade: "hvac", target: "https://v3.callscaler.com/api/v1/rtb/ping/cdb6b7cf-9dc3-4633-baa7-c72933a758b7",
+  "cs-hvac": { buyer: "CallScaler", trade: "hvac", paused: true,   // Ankush Dec 7: stop selling HQ4Ads HVAC to CallScaler for now
+    target: "https://v3.callscaler.com/api/v1/rtb/ping/cdb6b7cf-9dc3-4633-baa7-c72933a758b7",
     paths: { bid: ["bid"], ok: ["accepted"], reason: ["reason"], detail: ["detail"], dur: ["min_duration_seconds"] } },
   // "soleo-hvac":    { buyer: "Soleo", trade: "hvac",    target: "https://…", paths: { … } },   // added once we have Soleo's ping URL
   // "soleo-roofing": { buyer: "Soleo", trade: "roofing", target: "https://…", paths: { … } },
@@ -27,6 +28,7 @@ async function log(env, row) {
 const DROP = /^(host|content-length|cookie|connection|accept-encoding|cf-|x-forwarded|x-real-ip|true-client-ip)/i;
 /** Forward one ping to the buyer exactly as TrackDrive sent it, return the buyer's answer as-is, log it in the background. */
 export async function passThrough({ request, env, waitUntil }, slug, target, trade, paths) {
+  if (TAPS[slug] && TAPS[slug].paused) return new Response(JSON.stringify({ accepted: false, reason: "paused" }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });   // buyer paused: TrackDrive gets a plain no, nothing is forwarded or logged
   const t0 = Date.now(), u = new URL(request.url), body = request.method === "GET" ? undefined : await request.text();
   const h = {}; for (const [k, v] of request.headers) if (!DROP.test(k)) h[k] = v;
   let status = 0, text = "", ctype = "application/json";
