@@ -66,7 +66,7 @@ async function priceBook(env, vert, W) {
 async function loadBook(env, vert) {
   const zips = new Map();
   try {
-    const rs = await env.LEADS_DB.prepare("SELECT zip, payout FROM cs_log WHERE vertical=?1 AND step='ping' AND payout IS NOT NULL AND ts > ?2 ORDER BY ts DESC LIMIT 20000").bind(vert, Date.now() - 4 * 86400000).all();
+    const rs = await env.LEADS_DB.prepare("SELECT zip, payout FROM cs_log WHERE vertical=?1 AND step='ping' AND payout IS NOT NULL AND ts > ?2 ORDER BY ts DESC LIMIT 20000").bind(vert, Date.now() - 14 * 86400000).all();
     const by = {};
     for (const r of rs.results || []) (by[r.zip] = by[r.zip] || []).length < 6 && by[r.zip].push(+r.payout);
     for (const [z, a] of Object.entries(by)) { if (a.length < 2) continue; const m = [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)]; zips.set(z, m); }   // lower median of the last 6
@@ -74,7 +74,10 @@ async function loadBook(env, vert) {
   PC[vert] = { at: Date.now(), zips };
   return zips;
 }
-const instantOn = (env, vert) => (env[`CS_${vert.toUpperCase()}_INSTANT`] ?? (["hvac", "water"].includes(vert) ? "1" : "0")) === "1";
+const instantOn = (env, vert) => (env[`CS_${vert.toUpperCase()}_INSTANT`] ?? (["hvac", "water", "plumbing"].includes(vert) ? "1" : "0")) === "1";
+// Water and plumbing: bid instantly only in ZIPs where TrackDrive buyers priced CallScaler callers 2+ times in 14 days (price book);
+// every other caller is priced in the background and we answer no, so new ZIPs earn their way in. CS_<TRADE>_PROVEN_ONLY="0" turns this off.
+const provenOnly = (env, vert) => ["water", "plumbing"].includes(vert) && (env[`CS_${vert.toUpperCase()}_PROVEN_ONLY`] ?? "1") === "1";
 
 export async function onRequestPost({ request, env, params, waitUntil }) {
   const base = V[params.vertical];
@@ -133,7 +136,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
       W(log(env, "qbid", { vertical: params.vertical, caller, zip, ref: d.ref_id, accepted: true, reason: first ? "" : "copy", bid: quickBid.bid, ms: Date.now() - t0 }));
       if (!first) return J(quickBid);
     }
-    if (!first && !quickBid && (learnOn(env, params.vertical) || learnZip)) return quick({ accepted: false, bid: 0, reason: "learning" });
+    if (!first && !quickBid && (learnOn(env, params.vertical) || learnZip || provenOnly(env, params.vertical))) return quick({ accepted: false, bid: 0, reason: "learning" });
     if (!first) {   // a copy of a call we are already pricing
       const until = t0 + num(env.CS_WAIT_MS, 900);
       while (Date.now() < until) {
@@ -167,7 +170,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     });
     W(work);   // keeps running even if CallScaler stops waiting
     if (quickBid) return J(quickBid);
-    if (learnOn(env, params.vertical) || learnZip) return J({ accepted: false, bid: 0, reason: "learning" });   // price it in the background, no bid
+    if (learnOn(env, params.vertical) || learnZip || provenOnly(env, params.vertical)) return J({ accepted: false, bid: 0, reason: "learning" });   // price it in the background, no bid
     return J(await work);
       })();
     W(main);
