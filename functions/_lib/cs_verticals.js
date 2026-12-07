@@ -20,7 +20,7 @@ export const V = {
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
 // Time-boxed test (Ankush, Dec 4 22:35 IST): bid 96% of the buyer payout for about 2 hours, then fall back to the normal rules automatically.
-// Ankush, Dec 5 01:51 IST: pause every CallScaler trade until Monday. Set to false (or remove) to switch back on.
+// Default for the console's "Buy calls from CallScaler" switches when nobody has flipped them yet (true = start off).
 export const PAUSE_ALL = true;
 export const TEST96 = { until: Date.parse("2026-12-04T19:05:00Z"),
   def: { hvac: { MARGIN_PCT: 0.04, MIN_BID: 50, MIN_PAYOUT: 53, MARGIN: 2, MAX_BID: 1000 }, plumbing: { MARGIN_PCT: 0.04, MIN_BID: 50, MIN_PAYOUT: 53, MARGIN: 2 },

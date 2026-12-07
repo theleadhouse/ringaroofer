@@ -7,7 +7,8 @@ import { init, phoneHash, emailHash } from "../../_lib/leadlog.js";
 import { scores, Q } from "../../_lib/guard.js";
 import { BUYERS, loadModes, liveBlock, byId } from "../../_lib/buyers.js";
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-import { isAdmin } from "../../_lib/session.js";
+import { isAdmin, currentUser, audit } from "../../_lib/session.js";
+import { switchState, setSwitch } from "../../_lib/switches.js";
 const authed = isAdmin;
 const newKey = () => "rx_" + crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 async function state(env) {
@@ -23,7 +24,7 @@ async function state(env) {
   const opt = await db.prepare("SELECT COUNT(*) n, MAX(ts) last FROM suppress").first();
   const cons = await db.prepare("SELECT COUNT(*) n, MIN(ts) first FROM consent").first();
   let access = []; try { access = (await db.prepare("SELECT id, ts, name, company, email, phone, role, verticals, volume, website, message, status FROM access_requests ORDER BY ts DESC LIMIT 50").all()).results; } catch {}
-  return { access, buyers, quality_rule: Q, optouts: opt || {}, consent: cons || {}, encrypted: !!env.DATA_KEY,
+  return { switches: await switchState(env), access, buyers, quality_rule: Q, optouts: opt || {}, consent: cons || {}, encrypted: !!env.DATA_KEY,
     publishers: pubs.map((p) => { const { key, ...rest } = p; return { ...rest, key_hint: key.slice(0, 8) + "…" + key.slice(-4), stats: { ...(S[p.id] || {}), ...(QS[p.id] || {}) } }; }) };
 }
 export async function onRequestGet({ request, env }) {
@@ -37,7 +38,11 @@ export async function onRequestPost({ request, env }) {
   const db = env.LEADS_DB; await init(db);
   let d; try { d = await request.json(); } catch { return J({ error: "bad json" }, 400); }
   const set = (k, v) => db.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES (?1, ?2)").bind(k, String(v)).run();
-  if (d.action === "buyer_mode") {
+  if (d.action === "switch") {
+    const u = await currentUser(request, env);
+    if (!(await setSwitch(env, String(d.key || ""), !!d.on, u ? u.email : "admin", d.note))) return J({ error: "unknown switch" }, 400);
+    await audit(db, request, u, "switch", `${d.key} -> ${d.on ? "ON" : "OFF"}${d.note ? " · " + String(d.note).slice(0, 100) : ""}`);
+  } else if (d.action === "buyer_mode") {
     const b = byId(d.id); if (!b || b.internal) return J({ error: "unknown buyer" }, 400);
     if (!["paused", "test", "live"].includes(d.mode)) return J({ error: "mode must be paused, test or live" }, 400);
     if (d.mode === "live") { const why = liveBlock(b, env); if (why) return J({ error: `${b.name} can't go live yet: ${why}` }, 400); }

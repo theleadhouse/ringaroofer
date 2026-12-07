@@ -28,7 +28,8 @@ async function log(env, row) {
 const DROP = /^(host|content-length|cookie|connection|accept-encoding|cf-|x-forwarded|x-real-ip|true-client-ip)/i;
 /** Forward one ping to the buyer exactly as TrackDrive sent it, return the buyer's answer as-is, log it in the background. */
 export async function passThrough({ request, env, waitUntil }, slug, target, trade, paths) {
-  if (TAPS[slug] && TAPS[slug].paused) return new Response(JSON.stringify({ accepted: false, reason: "paused" }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });   // buyer paused: TrackDrive gets a plain no, nothing is forwarded or logged
+  const { isOn } = await import("./switches.js");
+  if (TAPS[slug] && !(await isOn(env, "tap:" + slug))) return new Response(JSON.stringify({ accepted: false, reason: "paused" }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });   // switched off in the console: TrackDrive gets a plain no, nothing is forwarded or logged
   const t0 = Date.now(), u = new URL(request.url), body = request.method === "GET" ? undefined : await request.text();
   const h = {}; for (const [k, v] of request.headers) if (!DROP.test(k)) h[k] = v;
   let status = 0, text = "", ctype = "application/json";
