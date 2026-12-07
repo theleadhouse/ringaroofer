@@ -20,10 +20,12 @@ import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
 import { isOn } from "../../../_lib/switches.js";
 import { FOCUS_HVAC } from "../../../_lib/cs_focus_hvac.js";
 import { LEARN_HVAC } from "../../../_lib/cs_learn_hvac.js";
+import { FOCUS_PLUMBING, LEARN_PLUMBING } from "../../../_lib/cs_focus_plumbing.js";
+const FOCUS = { hvac: FOCUS_HVAC, plumbing: FOCUS_PLUMBING }, LEARN = { hvac: LEARN_HVAC, plumbing: LEARN_PLUMBING };
 // Roofing learns first: every CallScaler roofing ping is priced live with TrackDrive and logged, but we answer "no" (no bid, no risk)
 // until there is enough real price data per ZIP. CS_ROOFING_LEARN="0" turns bidding on.
 const learnOn = (env, vert) => vert === "roofing" && (env.CS_ROOFING_LEARN ?? "1") === "1";
-const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the top 15,000 ZIPs scored on all bid data
+const focusOn = (env, vert) => !!FOCUS[vert] && (env[`CS_${vert.toUpperCase()}_FOCUS`] ?? "1") === "1";   // HVAC: only bid in the top 15,000 ZIPs scored on all bid data
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
@@ -108,8 +110,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     if (!cfg.endpoint || !cfg.ts || !cfg.number) return quick({ accepted: false, bid: 0, reason: "not_configured" });
     if (!caller || !/^\d{5}$/.test(zip)) return quick({ accepted: false, bid: 0, reason: !caller ? "missing_caller" : "missing_zip" });
     if (zipFilterOn(env, params.vertical) && !cfg.zips.has(zip)) return quick({ accepted: false, bid: 0, reason: "zip_not_on_list" });
-    const learnZip = focusOn(env, params.vertical) && !FOCUS_HVAC.has(zip) && LEARN_HVAC.has(zip);   // eLocal/Soleo ZIP outside the bid list: price it, learn
-    if (focusOn(env, params.vertical) && !FOCUS_HVAC.has(zip) && !learnZip) return quick({ accepted: false, bid: 0, reason: "not_focus_zip" });   // no TrackDrive ping outside the focus + learning ZIPs
+    const FZ = FOCUS[params.vertical], learnZip = focusOn(env, params.vertical) && !FZ.has(zip) && LEARN[params.vertical].has(zip);   // eLocal/Soleo ZIP outside the bid list: price it, learn
+    if (focusOn(env, params.vertical) && !FZ.has(zip) && !learnZip) return quick({ accepted: false, bid: 0, reason: "not_focus_zip" });   // no TrackDrive ping outside the focus + learning ZIPs
     let first = true;
     if (db) {
       try {
@@ -125,10 +127,11 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     }
     let quickBid = null;
     if (db && instantOn(env, params.vertical)) {
-      const focus = focusOn(env, params.vertical), ref = (focus ? FOCUS_HVAC.get(zip) : undefined) || (await priceBook(env, params.vertical, W)).get(zip);   // focus ZIPs: expected payout from all bid data
+      const focus = focusOn(env, params.vertical), ref = (focus ? FOCUS[params.vertical].get(zip) : undefined) || (await priceBook(env, params.vertical, W)).get(zip);   // focus ZIPs: expected payout from all bid data
       if (ref && ref >= P(env, VU, "MIN_PAYOUT", 55)) {
         const share = focus ? P(env, VU, "FOCUS_SHARE", 0.88) : P(env, VU, "INSTANT_SHARE", 0.80);   // focus ZIPs: bid up to our normal 12% margin
-        const b = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * share)));
+        const cap = focus ? P(env, VU, "FOCUS_MAX_BID", params.vertical === "plumbing" ? 100 : 130) : P(env, VU, "MAX_BID", 130);   // plumbing: highest real TrackDrive price seen is ~$119
+        const b = Math.min(cap, Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * share)));
         if (ref - b >= P(env, VU, "MARGIN", 5)) quickBid = { accepted: true, bid: b, phone_number: cfg.number, request_id: `q:${caller}:${zip}:${b}` };
       }
     }
