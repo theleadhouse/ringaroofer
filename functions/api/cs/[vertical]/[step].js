@@ -19,7 +19,7 @@
 import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
 import { isOn } from "../../../_lib/switches.js";
 import { FOCUS_HVAC } from "../../../_lib/cs_focus_hvac.js";
-const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the top 6,000 ZIPs scored on all bid data
+const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the top 12,000 ZIPs scored on all bid data
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
