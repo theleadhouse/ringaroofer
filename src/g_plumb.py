@@ -97,7 +97,7 @@ DRAIN = dict(
   ("What causes weak water pressure in the whole house?", "A failing pressure regulator, a partly closed main valve, buildup in old pipes or a leak in the supply line."),
   ("What should I do if I smell gas?", "Leave the house, don't use switches or flames, and call your gas utility or 911 from outside."),
   ("How do I know if I have a hidden leak?", "Turn off every tap and watch the water meter. If it moves, water is going somewhere."),
-  ("Can a plumber come the same day?", "Often, depending on your area and their schedule. Same-day service is subject to availability."),
+  ("How soon can a plumber come out?", "Often, depending on your area and their schedule. Timing depends on your area and their schedule."),
  ],
  footnote="General guidance only. For a gas smell, flooding near electricity or anyone hurt, leave and call 911.",
 )

@@ -85,7 +85,7 @@ p(cat="storm", slug="shingles-blown-off", lv=3, photo="storm2", h1="Shingles blo
   do=["Photograph everything.", "Pick up debris safely.", "Get a tarp on exposed spots.", "Book a repair.", "Keep records."],
   avoid=["Don't climb on the roof.", "Don't sign with the first door-knocker.", "Don't wait for the next storm."],
   when="Call today if bare wood is showing or rain is coming.",
-  story="Example situation: after a windstorm, a homeowner finds shingle pieces in the yard and a bare patch near the ridge. A roofer tarps it the same day and replaces the shingles later that week.",
+  story="Example situation: after a windstorm, a homeowner finds shingle pieces in the yard and a bare patch near the ridge. A roofer tarps it quickly and replaces the shingles later that week.",
   faq=[("How much wind blows shingles off?", "Older or poorly sealed shingles can lift in strong gusts; newer wind-resistant shingles hold on longer."), ("Can I just replace a few shingles?", "Often, yes, if the rest of the roof is in good shape."), ("What about storm chasers?", "Be careful with door-to-door crews after storms; the FTC has tips.")],
   src=["fema-wind", "ftc-storm"])
 p(cat="storm", slug="hail-hit-my-roof", lv=2, photo="hail", h1="Hail hit your roof?",

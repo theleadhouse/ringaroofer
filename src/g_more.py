@@ -207,7 +207,7 @@ HFR = dict(
        signs=["Slow drain", "Gurgling", "Sewage smell", "Floor drain backing up"],
        now=["Stop using affected drains.", "Skip chemical drain openers.", "Note which drains backed up first."], note="Call this week; today if sewage is backing up.", link=("/services/plumbing/", "Plumbing")),
   dict(k="water-heater", trade="plumbing", name="No hot water or leaking water heater", photo="mlpp_heater", lvl="med", tags=dict(area=["basement"], noticed=["water", "noheat"], when=["now", "week"]),
-       stats=[("Who fixes it", "A plumber"), ("Leaking tank", "Same-day problem")],
+       stats=[("Who fixes it", "A plumber"), ("Leaking tank", "Urgent problem")],
        info=[("How to recognize it", "No or little hot water, rusty water, rumbling noises or a puddle at the base."), ("First move", "If it's leaking, shut the cold supply and power or gas.")],
        signs=["No hot water", "Rusty water", "Rumbling", "Puddle at the base"],
        now=["Shut the cold supply if leaking.", "Turn off power or gas.", "Check the breaker or pilot."], note="Call this week; today if the tank is leaking.", link=("/services/plumbing/", "Plumbing")),

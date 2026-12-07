@@ -7,7 +7,7 @@ F = {
    ("Will a leak stop on its own?", "It may stop when the rain does, but it will come back until it's repaired."),
    ("What should I move first?", "Electronics, furniture and anything that soaks up water, then lay towels and buckets."),
    ("Should I turn off the power?", "If water is near lights, fans or outlets, switch off that circuit at the panel if you can do it from a dry spot."),
-   ("How fast can a roofer tarp a leak?", "It depends on the weather and how busy local roofers are. Same-day help is subject to availability."),
+   ("How fast can a roofer tarp a leak?", "It depends on the weather and how busy local roofers are. Timing depends on your area and their schedule."),
    ("What should I photograph?", "The ceiling, the drips, anything wet, and the roof from the ground. Photos help the roofer and your records."),
    ("Can I put a tarp on from inside the attic?", "No. Tarps go on the outside of the roof. In the attic, you can only catch water."),
    ("Is it safe to sleep in a room with a leak?", "Not if the ceiling is bulging or sagging. Move to another room until it's checked.")],
