@@ -18,6 +18,8 @@
  */
 import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
 import { isOn } from "../../../_lib/switches.js";
+import { FOCUS_HVAC } from "../../../_lib/cs_focus_hvac.js";
+const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the 205 focus ZIPs
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
@@ -92,6 +94,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     if (!cfg.endpoint || !cfg.ts || !cfg.number) return quick({ accepted: false, bid: 0, reason: "not_configured" });
     if (!caller || !/^\d{5}$/.test(zip)) return quick({ accepted: false, bid: 0, reason: !caller ? "missing_caller" : "missing_zip" });
     if (zipFilterOn(env, params.vertical) && !cfg.zips.has(zip)) return quick({ accepted: false, bid: 0, reason: "zip_not_on_list" });
+    if (focusOn(env, params.vertical) && !FOCUS_HVAC.has(zip)) return quick({ accepted: false, bid: 0, reason: "not_focus_zip" });   // no TrackDrive ping outside the focus ZIPs
     let first = true;
     if (db) {
       try {
@@ -107,9 +110,10 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     }
     let quickBid = null;
     if (db && instantOn(env, params.vertical)) {
-      const ref = (await priceBook(env, params.vertical, W)).get(zip);
+      const focus = focusOn(env, params.vertical), ref = (await priceBook(env, params.vertical, W)).get(zip) || (focus ? FOCUS_HVAC.get(zip) : undefined);
       if (ref && ref >= P(env, VU, "MIN_PAYOUT", 55)) {
-        const b = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * P(env, VU, "INSTANT_SHARE", 0.80))));
+        const share = focus ? P(env, VU, "FOCUS_SHARE", 0.88) : P(env, VU, "INSTANT_SHARE", 0.80);   // focus ZIPs: bid up to our normal 12% margin
+        const b = Math.min(P(env, VU, "MAX_BID", 130), Math.max(P(env, VU, "MIN_BID", 50), Math.floor(ref * share)));
         if (ref - b >= P(env, VU, "MARGIN", 5)) quickBid = { accepted: true, bid: b, phone_number: cfg.number, request_id: `q:${caller}:${zip}:${b}` };
       }
     }
