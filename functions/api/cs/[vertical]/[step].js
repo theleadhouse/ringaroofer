@@ -19,7 +19,10 @@
 import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
 import { isOn } from "../../../_lib/switches.js";
 import { FOCUS_HVAC } from "../../../_lib/cs_focus_hvac.js";
-const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the top 12,000 ZIPs scored on all bid data
+// Roofing learns first: every CallScaler roofing ping is priced live with TrackDrive and logged, but we answer "no" (no bid, no risk)
+// until there is enough real price data per ZIP. CS_ROOFING_LEARN="0" turns bidding on.
+const learnOn = (env, vert) => vert === "roofing" && (env.CS_ROOFING_LEARN ?? "1") === "1";
+const focusOn = (env, vert) => vert === "hvac" && (env.CS_HVAC_FOCUS ?? "1") === "1";   // HVAC: only bid in the top 15,000 ZIPs scored on all bid data
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const e164 = (p) => { const d = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return /^\d{10}$/.test(d) ? "+1" + d : ""; };
@@ -128,6 +131,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
       W(log(env, "qbid", { vertical: params.vertical, caller, zip, ref: d.ref_id, accepted: true, reason: first ? "" : "copy", bid: quickBid.bid, ms: Date.now() - t0 }));
       if (!first) return J(quickBid);
     }
+    if (!first && learnOn(env, params.vertical)) return quick({ accepted: false, bid: 0, reason: "learning" });
     if (!first) {   // a copy of a call we are already pricing
       const until = t0 + num(env.CS_WAIT_MS, 900);
       while (Date.now() < until) {
@@ -161,6 +165,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     });
     W(work);   // keeps running even if CallScaler stops waiting
     if (quickBid) return J(quickBid);
+    if (learnOn(env, params.vertical)) return J({ accepted: false, bid: 0, reason: "learning" });   // price it in the background, never bid
     return J(await work);
       })();
     W(main);
