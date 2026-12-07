@@ -19,6 +19,7 @@
 import { V, P, TD, num, zipFilterOn } from "../../../_lib/cs_verticals.js";
 import { isOn } from "../../../_lib/switches.js";
 import { FOCUS_HVAC } from "../../../_lib/cs_focus_hvac.js";
+import { LEARN_HVAC } from "../../../_lib/cs_learn_hvac.js";
 // Roofing learns first: every CallScaler roofing ping is priced live with TrackDrive and logged, but we answer "no" (no bid, no risk)
 // until there is enough real price data per ZIP. CS_ROOFING_LEARN="0" turns bidding on.
 const learnOn = (env, vert) => vert === "roofing" && (env.CS_ROOFING_LEARN ?? "1") === "1";
@@ -104,7 +105,8 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     if (!cfg.endpoint || !cfg.ts || !cfg.number) return quick({ accepted: false, bid: 0, reason: "not_configured" });
     if (!caller || !/^\d{5}$/.test(zip)) return quick({ accepted: false, bid: 0, reason: !caller ? "missing_caller" : "missing_zip" });
     if (zipFilterOn(env, params.vertical) && !cfg.zips.has(zip)) return quick({ accepted: false, bid: 0, reason: "zip_not_on_list" });
-    if (focusOn(env, params.vertical) && !FOCUS_HVAC.has(zip)) return quick({ accepted: false, bid: 0, reason: "not_focus_zip" });   // no TrackDrive ping outside the focus ZIPs
+    const learnZip = focusOn(env, params.vertical) && !FOCUS_HVAC.has(zip) && LEARN_HVAC.has(zip);   // eLocal/Soleo ZIP outside the bid list: price it, learn
+    if (focusOn(env, params.vertical) && !FOCUS_HVAC.has(zip) && !learnZip) return quick({ accepted: false, bid: 0, reason: "not_focus_zip" });   // no TrackDrive ping outside the focus + learning ZIPs
     let first = true;
     if (db) {
       try {
@@ -131,7 +133,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
       W(log(env, "qbid", { vertical: params.vertical, caller, zip, ref: d.ref_id, accepted: true, reason: first ? "" : "copy", bid: quickBid.bid, ms: Date.now() - t0 }));
       if (!first) return J(quickBid);
     }
-    if (!first && learnOn(env, params.vertical)) return quick({ accepted: false, bid: 0, reason: "learning" });
+    if (!first && !quickBid && (learnOn(env, params.vertical) || learnZip)) return quick({ accepted: false, bid: 0, reason: "learning" });
     if (!first) {   // a copy of a call we are already pricing
       const until = t0 + num(env.CS_WAIT_MS, 900);
       while (Date.now() < until) {
@@ -165,7 +167,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
     });
     W(work);   // keeps running even if CallScaler stops waiting
     if (quickBid) return J(quickBid);
-    if (learnOn(env, params.vertical)) return J({ accepted: false, bid: 0, reason: "learning" });   // price it in the background, never bid
+    if (learnOn(env, params.vertical) || learnZip) return J({ accepted: false, bid: 0, reason: "learning" });   // price it in the background, no bid
     return J(await work);
       })();
     W(main);
