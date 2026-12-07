@@ -697,6 +697,7 @@ def check(html, where, legal_page=False):
     txt = re.sub(r"<(script|style)[\s\S]*?</\1>", " ", html)
     txt = re.sub(r"<[^>]+>", " ", txt).replace("&amp;", "&").replace(DISCLAIMER, " ")
     if "24/7" in txt or "24-7" in txt: raise SystemExit(f"24/7 claim on {where}")
+    if re.search(r"(?i)same[- ]day", txt): raise SystemExit(f"same-day claim on {where}")   # buyer rule, Dec 2026
     words = re.findall(r"[a-z]+", txt.lower())
     hits = sorted({w for w in words for b in BANNED if w.startswith(b) and w not in ALLOW and not (legal_page and b in LEGAL_OK)})
     if "rated" in words: hits.append("rated")
