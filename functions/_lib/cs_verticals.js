@@ -2,6 +2,7 @@
 import { HVAC_ZIPS } from "./cs_zips_hvac.js";
 import { PLUMBING_ZIPS } from "./cs_zips_plumbing.js";
 import { PEST_ZIPS } from "./cs_zips_pest.js";
+import { ROOFING_ZIPS } from "./cs_zips_roofing.js";
 export const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
 
 export const TD = "https://the-lead-house-llc.trackdrive.com/api/v1/inbound_webhooks";
@@ -16,7 +17,7 @@ export const V = {
   pest: { endpoint: "check_for_available_pest_buyers", ts: "1130", sub: "cslre", number: "+18554249709", zips: PEST_ZIPS, zipFilter: true, def: { MIN_BID: 35, MIN_PAYOUT: 40, MARGIN_PCT: 0.12, MARGIN: 5, LONG_SHARE: 0.70, MAX_BID: 1000 }, exclude: [] },
   // Water damage: MyLocalWaterDamagePros, TrackDrive source 1124 "Oo&cslrw mylocalwaterdamagepros.com", number 844-990-0433, Water Damage offer.
   water: { endpoint: "check_for_available_agents_on_water", ts: "1124", sub: "cslrw", number: "+18449900433", def: { MIN_BID: 75, MIN_PAYOUT: 86, MARGIN_PCT: 0.12, MARGIN: 8, LONG_SHARE: 0.70, MAX_BID: 1000 }, exclude: [] },
-  roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
+  roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", zips: ROOFING_ZIPS, zipFilter: true, def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
 };
 // Per-trade settings: CS_ROOFING_MIN_PAYOUT overrides CS_MIN_PAYOUT for roofing only, and so on for every pricing setting.
 // Time-boxed test (Ankush, Dec 4 22:35 IST): bid 96% of the buyer payout for about 2 hours, then fall back to the normal rules automatically.
