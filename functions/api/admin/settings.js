@@ -56,15 +56,17 @@ export async function onRequestPost({ request, env }) {
       .bind(id, name, String(d.email || "").slice(0, 120), key, Math.min(0.95, Math.max(0.05, parseFloat(d.share) || 0.7)), Math.max(0, parseFloat(d.fixed) || 0),
         String(d.verticals || "roofing").toLowerCase().replace(/[^a-z,]/g, "") || "roofing", Math.max(0, parseInt(d.daily_cap, 10) || 0), Date.now(), String(d.note || "").slice(0, 200),
         d.rpm != null && d.rpm !== "" ? Math.max(0, parseInt(d.rpm, 10) || 0) : 60, Math.max(0, parseInt(d.hourly_cap, 10) || 0)).run();
+    if (d.buyers) await db.prepare("UPDATE publishers SET buyers=?2 WHERE id=?1").bind(id, String(d.buyers).toLowerCase().replace(/[^a-z,]/g, "")).run();
     return J({ ok: true, id, key, ...(await state(env)) });
   } else if (d.action === "pub_update") {
     const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
-    const mode = ["paused", "test", "live"].includes(d.mode) ? d.mode : p.mode;
+    const mode = ["paused", "test", "uat", "live"].includes(d.mode) ? d.mode : p.mode;
     const int = (v, cur) => (v != null && v !== "" ? Math.max(0, parseInt(v, 10) || 0) : cur);
     await db.prepare("UPDATE publishers SET mode=?2, share=?3, fixed=?4, daily_cap=?5, verticals=?6, rpm=?7, hourly_cap=?8, paused_reason=?9 WHERE id=?1").bind(p.id, mode,
       d.share != null ? Math.min(0.95, Math.max(0.05, parseFloat(d.share) || p.share)) : p.share, d.fixed != null ? Math.max(0, parseFloat(d.fixed) || 0) : p.fixed,
       int(d.daily_cap, p.daily_cap), d.verticals ? String(d.verticals).toLowerCase().replace(/[^a-z,]/g, "") : p.verticals,
       int(d.rpm, p.rpm == null ? 60 : p.rpm), int(d.hourly_cap, p.hourly_cap || 0), mode === "paused" ? (d.mode ? "paused on dashboard" : p.paused_reason) : null).run();
+    if (d.buyers != null) await db.prepare("UPDATE publishers SET buyers=?2 WHERE id=?1").bind(p.id, String(d.buyers).toLowerCase().replace(/[^a-z,]/g, "")).run();
   } else if (d.action === "pub_rotate") {
     const key = newKey(); await db.prepare("UPDATE publishers SET key=?2 WHERE id=?1").bind(d.id, key).run(); return J({ ok: true, key, ...(await state(env)) });
   } else if (d.action === "pub_key") {

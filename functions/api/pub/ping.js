@@ -1,6 +1,6 @@
 /** POST /api/pub/ping — publisher sends a lead without name/phone/email; we ask our buyers and answer with our bid. See /publisher-spec/. */
 import { J, S, body, auth, normPing, payoutFor } from "../../_lib/pubs.js";
-import { pingAll } from "../../_lib/buyers.js";
+import { pingAll, pubRoute } from "../../_lib/buyers.js";
 import { zipPlace } from "../../_lib/sbb.js";
 import { rate, dupe } from "../../_lib/guard.js";
 export const onRequestOptions = () => new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "POST" } });
@@ -16,7 +16,7 @@ export async function onRequestPost({ request, env }) {
   if (!lead.city || !lead.state) { const pl = await zipPlace(lead.zip); if (pl) { lead.city = lead.city || pl.city; lead.state = lead.state || pl.state; } }
   if (!lead.state) return J({ status: "rejected", reason: "unknown zip" });
   lead.source = "publisher"; lead.source_site = `pub:${pub.name}`; lead.pub_id = pub.id;
-  const P = await pingAll(env, lead, test ? { only: "demo", testOnly: true, demo: true } : { liveOnly: true });   // test publishers only ever reach the Demo Buyer
+  const P = await pingAll(env, lead, (await pubRoute(env, pub)).opts);   // test → Demo Buyer only; uat → mapped buyers' test systems; live → mapped live buyers
   const top = P.offers.length ? P.offers[0].price : 0, payout = top ? payoutFor(pub, top) : 0;
   const id = "P-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
   const accepted = P.offers.length > 0 && payout > 0;

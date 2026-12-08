@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
     const projects = v === "roofing" ? ["replace", "new", "repair"] : ["replace", "repair"], open = [];
     for (const p of projects) {
       const label = { roofing: { replace: "Roof replacement", new: "New roof", repair: "Roof repair" }, windows: { replace: "Window replacement", repair: "Window repair" } }[v]?.[p];
-      if (label && (await coverage(env, { vertical: v, zip: "10001", project: label, city: "New York", state: "NY", homeowner: "yes" }, test)).buyers) open.push(p);
+      if (label && (await coverage(env, { vertical: v, zip: "10001", project: label, city: "New York", state: "NY", homeowner: "yes" }, pub)).buyers) open.push(p);
     }
     cats.push({ vertical: v, open: open.length > 0, projects: open });
   }

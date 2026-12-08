@@ -5,7 +5,7 @@
  *   dupe()      same phone already sold in the last 30 days, or on the opt-out list
  *   quality()   auto-pause a live publisher whose posts keep getting rejected
  */
-import { pick, loadModes, envWith } from "./buyers.js";
+import { pick, loadModes, envWith, pubRoute } from "./buyers.js";
 import { suppressed } from "./leadlog.js";
 
 const MIN = 60000, HOUR = 3600000;
@@ -30,9 +30,9 @@ export async function rate(db, pub) {
 }
 
 /** Which buyers could take it, without calling any of them. test publishers only ever see the Demo Buyer. */
-export async function coverage(env, lead, test) {
-  const modes = await loadModes(env), e = envWith(env, modes), skipped = [];
-  const active = pick(e, lead, test ? { only: "demo", testOnly: true, demo: true, modes } : { liveOnly: true, modes }, skipped);
+export async function coverage(env, lead, pub) {
+  const R = await pubRoute(env, pub), e = envWith(env, R.modes), skipped = [];
+  const active = pick(e, lead, R.opts, skipped);
   return { buyers: active.length, why: active.length ? "" : (skipped.map((a) => a.error).filter(Boolean)[0] || "no buyer for this category right now") };
 }
 

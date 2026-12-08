@@ -26,7 +26,7 @@ export async function onRequestPost({ request, env }) {
   const pl = await zipPlace(zip); if (!pl) return no("unknown zip");
   const ph = /^[a-f0-9]{64}$/i.test(S(d.phone_hash, 64)) ? S(d.phone_hash, 64).toLowerCase() : "", eh = /^[a-f0-9]{64}$/i.test(S(d.email_hash, 64)) ? S(d.email_hash, 64).toLowerCase() : "";
   const dp = await dupe(db, ph, eh, test); if (dp) return no(dp, { state: pl.state });
-  const cov = await coverage(env, { vertical, zip, project, city: pl.city, state: pl.state, homeowner: "yes" }, test);
+  const cov = await coverage(env, { vertical, zip, project, city: pl.city, state: pl.state, homeowner: "yes" }, pub);
   if (!cov.buyers) return no(test ? `${cov.why} (test)` : "no buyer for this lead", { state: pl.state });
   await db.prepare("INSERT INTO prepings (pub_id, ts, test, vertical, zip, state, ok, reason) VALUES (?1,?2,?3,?4,?5,?6,1,'')").bind(pub.id, Date.now(), test ? 1 : 0, vertical, zip, pl.state).run();
   return J({ status: "accepted", city: pl.city, state: pl.state, next: "send the ping", test });

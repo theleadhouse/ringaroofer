@@ -1,6 +1,6 @@
 /** POST /api/pub/post — publisher sends the full lead for an accepted ping; we sell it to the best buyer and answer accepted/rejected. */
 import { J, S, body, auth } from "../../_lib/pubs.js";
-import { postBest, loadModes, envWith } from "../../_lib/buyers.js";
+import { postBest, envWith, pubRoute } from "../../_lib/buyers.js";
 import { logLead, phoneHash, emailHash, suppressed } from "../../_lib/leadlog.js";
 import { quality } from "../../_lib/guard.js";
 export const onRequestOptions = () => new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "POST" } });
@@ -30,7 +30,7 @@ export async function onRequestPost({ request, env }) {
   if (await suppressed(db, await phoneHash(phone), await emailHash(email))) { await finish({ sold: false, attempts: [] }, 0, "consumer opted out"); return J({ status: "rejected", reason: "consumer opted out" }); }
   if (dup) { await finish({ sold: false, attempts: [] }, 0, "duplicate phone in last 30 days"); return J({ status: "rejected", reason: "duplicate phone in last 30 days" }); }
   const offers = pingAttempts.filter((a) => a.stage === "ping" && a.ok).sort((x, y) => y.price - x.price);
-  const env2 = envWith(env, await loadModes(env));
+  const env2 = envWith(env, (await pubRoute(env, { ...pub, mode: pp.test ? (pub.mode === "uat" ? "uat" : "test") : "live" })).modes);   // a test/uat ping is never posted to a live buyer
   const sale = await postBest(env2, lead, offers, []);
   if (sale.sold) { await finish(sale, pp.payout, ""); return J({ status: "accepted", payout: pp.payout, currency: "USD", lead_id: lead.lead_id, test: !!pp.test }); }
   const why = sale.attempts.map((a) => a.error).filter(Boolean)[0] || "rejected by buyer";

@@ -174,12 +174,22 @@ export function pick(env, lead, opts, attempts) {
     if (m === "paused") { attempts.push({ buyer: b.id, name: b.name, live: 0, stage: "skip", status: "skipped", price: 0, error: "paused on dashboard" }); return false; }
     if (opts.testOnly && m === "live") return false;             // test traffic never reaches a live buyer
     if (opts.liveOnly && m !== "live") return false;             // live publisher traffic only goes to live buyers
+    if (opts.allow && opts.allow.length && !opts.allow.includes(b.id)) return false;   // publisher mapped to named buyers only
     return true;
   });
   if (opts.only === "demo" || (opts.demo && !opts.only)) list.push(demo);
   const active = [];
   for (const b of list) { const why = b.eligible(lead, env); if (why) attempts.push({ buyer: b.id, name: b.name, live: b.live(env) ? 1 : 0, stage: "skip", status: "skipped", price: 0, error: why }); else active.push(b); }
   return active;
+}
+
+/** How a publisher's traffic is routed, by its mode:
+ *  test = Demo Buyer only · uat = its mapped buyers' TEST systems (e.g. LoanBright UAT, SRC "Test"; nothing is sold) · live = its mapped live buyers. */
+export async function pubRoute(env, pub) {
+  const modes = await loadModes(env), allow = String(pub.buyers || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (pub.mode === "live") return { modes, opts: { liveOnly: true, allow, modes } };
+  if (pub.mode === "uat") { for (const b of BUYERS) if (modes[b.id] !== "paused") modes[b.id] = "test"; return { modes, opts: { allow, modes } }; }
+  return { modes, opts: { only: "demo", testOnly: true, demo: true, modes } };
 }
 
 /** Step 1 for everyone: ping all chosen buyers at once. Returns offers sorted best first. */
