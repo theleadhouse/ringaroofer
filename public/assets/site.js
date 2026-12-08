@@ -39,15 +39,25 @@
   }
   if (C.clarity) (function (c, l, a, r, i) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); }; inject("https://www.clarity.ms/tag/" + i); })(window, d, "clarity", "script", C.clarity);
 
+  // ---------- PostHog (visits, call taps, replays; all typed input masked) ----------
+  var PH = C.posthog === undefined ? "phc_tN48J27YUECa3ZNmvMbE7RNUUVbtE9P9fETjbmwbxtA6" : C.posthog;
+  if (PH && !optedOut) try {
+    !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once register_for_session unregister identify setPersonProperties group reset get_distinct_id get_session_id opt_in_capturing opt_out_capturing has_opted_out_capturing startSessionRecording stopSessionRecording getFeatureFlag isFeatureEnabled onFeatureFlags".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+    posthog.init(PH, { api_host: C.posthogHost || "https://us.i.posthog.com", defaults: "2026-08-30", person_profiles: "identified_only",
+      session_recording: { maskAllInputs: true, maskTextSelector: "[data-ph-mask]" } });
+    posthog.register({ site: location.hostname.replace(/^www\./, "") });
+  } catch (e) {}
+  function ph(ev, props) { try { if (window.posthog && posthog.capture) posthog.capture(ev, props || {}); } catch (e) {} }
+
   function conv(kind, place) {
     try {
       if (kind === "call") {
-        gtag("event", "phone_call_click", { page_location: location.href, placement: place || "" });
+        gtag("event", "phone_call_click", { page_location: location.href, placement: place || "" }); ph("call_click", { placement: place || "" });
         if (C.googleAds && C.googleAdsCallLabel) gtag("event", "conversion", { send_to: C.googleAds + "/" + C.googleAdsCallLabel });
         if (window.fbq) fbq("track", "Contact");
         if (window.uetq && window.uetq.push) window.uetq.push("event", "phone_call_click", {});
       } else {
-        gtag("event", "generate_lead", { method: "callback_form" });
+        gtag("event", "generate_lead", { method: "callback_form" }); ph("lead_form", { method: "callback_form" });
         if (C.googleAds && C.googleAdsFormLabel) gtag("event", "conversion", { send_to: C.googleAds + "/" + C.googleAdsFormLabel });
         if (window.fbq) fbq("track", "Lead");
         if (window.uetq && window.uetq.push) window.uetq.push("event", "submit_lead_form", {});
@@ -59,7 +69,7 @@
     if (c) conv("call", c.getAttribute("data-call"));
     var t = e.target.closest("[data-tt]");
     if (t) try {
-      gtag("event", "thumbtack_click", { placement: t.getAttribute("data-tt"), transport_type: "beacon" });
+      gtag("event", "thumbtack_click", { placement: t.getAttribute("data-tt"), transport_type: "beacon" }); ph("thumbtack_click", { placement: t.getAttribute("data-tt") });
       if (C.googleAds && C.googleAdsThumbtackLabel) gtag("event", "conversion", { send_to: C.googleAds + "/" + C.googleAdsThumbtackLabel, transport_type: "beacon" });
       if (window.uetq && window.uetq.push) window.uetq.push("event", "thumbtack_click", {});
     } catch (x) {}
