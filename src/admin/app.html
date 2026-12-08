@@ -13,7 +13,7 @@
 <script>
 (function(){"use strict";
 var B=document.getElementById("box"),T="",E=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
-function post(a,d){return fetch("/api/auth/"+a,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(d||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Something went wrong.");return j})})}
+function post(a,d,n){return fetch("/api/auth/"+a,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify(d||{})}).then(function(r){return r.text().then(function(t){var j;try{j=JSON.parse(t)}catch(e){if(!n&&a!=="verify")return new Promise(function(ok){setTimeout(ok,1500)}).then(function(){return post(a,d,1)});throw new Error("The server didn\u2019t answer properly (status "+r.status+"). Wait a few seconds and try again.")}if(!r.ok)throw new Error(j.error||"Something went wrong.");return j})})}
 function go(u){location.href=u.role==="admin"?"/app/admin/":"/app/portal/"}
 function msg(t,c){var m=B.querySelector(".msg");m.className="msg "+(c||"err");m.textContent=t}
 function form(html,onsubmit){B.innerHTML=html;var f=B.querySelector("form");f.addEventListener("submit",function(e){e.preventDefault();var b=f.querySelector("button[type=submit]");b.disabled=true;msg("","");onsubmit(f).catch(function(x){msg(x.message)}).then(function(){b.disabled=false})});var i=f.querySelector("input");if(i)i.focus()}
