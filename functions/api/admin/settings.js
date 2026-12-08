@@ -76,6 +76,7 @@ export async function onRequestPost({ request, env }) {
       d.share != null ? Math.min(0.95, Math.max(0.05, parseFloat(d.share) || p.share)) : p.share, d.fixed != null ? Math.max(0, parseFloat(d.fixed) || 0) : p.fixed,
       int(d.daily_cap, p.daily_cap), d.verticals ? String(d.verticals).toLowerCase().replace(/[^a-z,]/g, "") : p.verticals,
       int(d.rpm, p.rpm == null ? 60 : p.rpm), int(d.hourly_cap, p.hourly_cap || 0), mode === "paused" ? (d.mode ? "paused on dashboard" : p.paused_reason) : null).run();
+    if (d.buyers != null && !String(d.buyers).replace(/[^a-z]/gi, "") && mode === "live") return J({ error: "A LIVE publisher must keep at least one buyer. Pause it first." }, 400);
     if (d.buyers != null) await db.prepare("UPDATE publishers SET buyers=?2 WHERE id=?1").bind(p.id, String(d.buyers).toLowerCase().replace(/[^a-z,]/g, "")).run();
   } else if (d.action === "pub_check") {
     const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);

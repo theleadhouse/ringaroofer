@@ -253,7 +253,7 @@ export function pick(env, lead, opts, attempts) {
 export function pubAllow(pub) { return String(pub.buyers || "").split(",").map((s) => s.trim()).filter(Boolean); }
 export async function pubRoute(env, pub) {
   const modes = await loadModes(env), allow = pubAllow(pub);
-  if (pub.mode === "live") return { modes, opts: { liveOnly: true, allow, modes } };
+  if (pub.mode === "live") return { modes, opts: { liveOnly: true, allow: allow.length ? allow : ["__none__"], modes } };   // live with no buyer mapped sells to nobody (never "everyone")
   if (allow.length) return { modes, opts: { mirror: allow, modes } };
   return { modes, opts: { only: "demo", testOnly: true, demo: true, modes } };
 }
