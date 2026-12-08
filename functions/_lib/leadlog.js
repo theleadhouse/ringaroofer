@@ -41,7 +41,8 @@ export function init(db) {
     for (const sql of ["ALTER TABLE publishers ADD COLUMN rpm INTEGER DEFAULT 60", "ALTER TABLE publishers ADD COLUMN hourly_cap INTEGER DEFAULT 0",
       "ALTER TABLE publishers ADD COLUMN paused_reason TEXT", "ALTER TABLE leads ADD COLUMN phone_hash TEXT",
       "ALTER TABLE leads ADD COLUMN returned INTEGER DEFAULT 0", "ALTER TABLE leads ADD COLUMN return_reason TEXT", "ALTER TABLE leads ADD COLUMN returned_ts INTEGER",
-      "ALTER TABLE leads ADD COLUMN ret_revenue REAL DEFAULT 0", "ALTER TABLE leads ADD COLUMN ret_payout REAL DEFAULT 0", "ALTER TABLE pubpings ADD COLUMN returned INTEGER DEFAULT 0", "ALTER TABLE publishers ADD COLUMN buyers TEXT DEFAULT ''"]) { try { await db.prepare(sql).run(); } catch {} }
+      "ALTER TABLE leads ADD COLUMN ret_revenue REAL DEFAULT 0", "ALTER TABLE leads ADD COLUMN ret_payout REAL DEFAULT 0", "ALTER TABLE pubpings ADD COLUMN returned INTEGER DEFAULT 0", "ALTER TABLE publishers ADD COLUMN buyers TEXT DEFAULT ''", "ALTER TABLE publishers ADD COLUMN onboard TEXT DEFAULT '{}'",
+      "CREATE TABLE IF NOT EXISTS key_shares (token_hash TEXT PRIMARY KEY, pub_id TEXT NOT NULL, created INTEGER, exp INTEGER, by_email TEXT, used_ts INTEGER, used_ip TEXT)"]) { try { await db.prepare(sql).run(); } catch {} }
     try { await db.prepare("CREATE INDEX IF NOT EXISTS leads_phash ON leads (phone_hash, ts)").run(); } catch {}
   }).catch((e) => { ready = null; throw e; });
   return ready;

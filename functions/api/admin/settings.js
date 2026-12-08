@@ -9,6 +9,8 @@ import { BUYERS, loadModes, liveBlock, byId } from "../../_lib/buyers.js";
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 import { isAdmin, currentUser, audit } from "../../_lib/session.js";
 import { switchState, setSwitch } from "../../_lib/switches.js";
+import { checklist, evidence, STEPS } from "../../_lib/onboard.js";
+import { sha } from "../../_lib/leadlog.js";
 const authed = isAdmin;
 const newKey = () => "rx_" + crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 async function state(env) {
@@ -25,7 +27,9 @@ async function state(env) {
   const cons = await db.prepare("SELECT COUNT(*) n, MIN(ts) first FROM consent").first();
   let access = []; try { access = (await db.prepare("SELECT id, ts, name, company, email, phone, role, verticals, volume, website, message, status FROM access_requests ORDER BY ts DESC LIMIT 50").all()).results; } catch {}
   return { switches: await switchState(env), access, buyers, quality_rule: Q, optouts: opt || {}, consent: cons || {}, encrypted: !!env.DATA_KEY,
-    publishers: pubs.map((p) => { const { key, ...rest } = p; return { ...rest, key_hint: key.slice(0, 8) + "…" + key.slice(-4), stats: { ...(S[p.id] || {}), ...(QS[p.id] || {}) } }; }) };
+    publishers: await Promise.all(pubs.map(async (p) => { const { key, onboard, ...rest } = p; let recon = null; try { recon = (JSON.parse(onboard || "{}").reconciled || {}).summary || null; } catch {}
+      let today = null; try { today = await db.prepare("SELECT COUNT(*) pings, SUM(sold) sold, SUM(CASE WHEN sold=1 AND test=0 THEN payout ELSE 0 END) owed FROM pubpings WHERE pub_id=?1 AND ts>?2").bind(p.id, Date.now() - 86400000).first(); } catch {}
+      return { ...rest, key_hint: key.slice(0, 8) + "…" + key.slice(-4), stats: { ...(S[p.id] || {}), ...(QS[p.id] || {}) }, last24: today || {}, onboarding: await checklist(db, p), recon }; })) };
 }
 export async function onRequestGet({ request, env }) {
   if (!(await authed(request, env))) return J({ error: "locked" }, 401);
@@ -61,14 +65,44 @@ export async function onRequestPost({ request, env }) {
   } else if (d.action === "pub_update") {
     const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
     const mode = ["paused", "test", "live"].includes(d.mode) ? d.mode : p.mode;
+    if (mode === "live" && p.mode !== "live") {   // never live until the onboarding checklist is complete (an override needs a written reason and is audited)
+      const ck = await checklist(db, p);
+      if (!ck.ready && !(d.force && String(d.reason || "").trim().length >= 10)) return J({ error: "Not ready for LIVE. Still missing: " + ck.missing.join(", "), missing: ck.missing }, 400);
+      if (!ck.ready) await audit(db, request, await currentUser(request, env), "publisher LIVE override", `${p.name}: ${String(d.reason).slice(0, 200)} (missing ${ck.missing.join(", ")})`);
+      if (!String(p.buyers || "").trim() && !(d.buyers && String(d.buyers).trim())) return J({ error: "Set 'Sell only to' before going LIVE." }, 400);
+    }
     const int = (v, cur) => (v != null && v !== "" ? Math.max(0, parseInt(v, 10) || 0) : cur);
     await db.prepare("UPDATE publishers SET mode=?2, share=?3, fixed=?4, daily_cap=?5, verticals=?6, rpm=?7, hourly_cap=?8, paused_reason=?9 WHERE id=?1").bind(p.id, mode,
       d.share != null ? Math.min(0.95, Math.max(0.05, parseFloat(d.share) || p.share)) : p.share, d.fixed != null ? Math.max(0, parseFloat(d.fixed) || 0) : p.fixed,
       int(d.daily_cap, p.daily_cap), d.verticals ? String(d.verticals).toLowerCase().replace(/[^a-z,]/g, "") : p.verticals,
       int(d.rpm, p.rpm == null ? 60 : p.rpm), int(d.hourly_cap, p.hourly_cap || 0), mode === "paused" ? (d.mode ? "paused on dashboard" : p.paused_reason) : null).run();
     if (d.buyers != null) await db.prepare("UPDATE publishers SET buyers=?2 WHERE id=?1").bind(p.id, String(d.buyers).toLowerCase().replace(/[^a-z,]/g, "")).run();
+  } else if (d.action === "pub_check") {
+    const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
+    const st = STEPS.find((s) => s.id === d.item); if (!st || st.id === "mapped" || st.id === "portal") return J({ error: "that step is checked automatically" }, 400);
+    if (d.done && st.id === "test_pass") { const ev = await evidence(db, p); if (!ev.test_pass.ok) return J({ error: "Not yet: " + ev.test_pass.detail }, 400); }
+    const ob = (() => { try { return JSON.parse(p.onboard || "{}"); } catch { return {}; } })(), u = await currentUser(request, env);
+    ob[st.id] = { ...(ob[st.id] || {}), done: !!d.done, by: u ? u.email : "admin", ts: Date.now(), note: String(d.note == null ? (ob[st.id] || {}).note || "" : d.note).slice(0, 300) };
+    await db.prepare("UPDATE publishers SET onboard=?2 WHERE id=?1").bind(p.id, JSON.stringify(ob)).run();
+    await audit(db, request, u, "onboarding", `${p.name}: ${st.label} -> ${d.done ? "done" : "not done"}${d.note ? " · " + String(d.note).slice(0, 80) : ""}`);
+  } else if (d.action === "pub_recon") {
+    const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
+    const s = d.summary || {}, ob = (() => { try { return JSON.parse(p.onboard || "{}"); } catch { return {}; } })(), u = await currentUser(request, env);
+    const clean = { from: String(s.from || ""), to: String(s.to || ""), theirs: +s.theirs || 0, ours: +s.ours || 0, matched: +s.matched || 0, mismatched: +s.mismatched || 0, only_theirs: +s.only_theirs || 0, only_ours: +s.only_ours || 0, file: String(s.file || "").slice(0, 120), ts: Date.now(), by: u ? u.email : "admin" };
+    const perfect = clean.theirs > 0 && clean.mismatched === 0 && clean.only_theirs === 0 && clean.only_ours === 0;
+    ob.reconciled = { ...(ob.reconciled || {}), summary: clean, done: perfect ? true : !!(ob.reconciled || {}).done && !d.reset, by: clean.by, ts: clean.ts, note: perfect ? `matched ${clean.matched} of ${clean.theirs} rows (${clean.from} to ${clean.to})` : `${clean.mismatched + clean.only_theirs + clean.only_ours} differences in ${clean.theirs} rows` };
+    await db.prepare("UPDATE publishers SET onboard=?2 WHERE id=?1").bind(p.id, JSON.stringify(ob)).run();
+    await audit(db, request, u, "reconcile", `${p.name}: ${ob.reconciled.note}`);
+  } else if (d.action === "pub_share") {
+    // One-time link that shows the publisher's API key once (valid 72 h). Only the token's hash is stored.
+    const p = await db.prepare("SELECT id, name FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
+    const tok = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, ""), u = await currentUser(request, env);
+    await db.prepare("INSERT INTO key_shares (token_hash, pub_id, created, exp, by_email) VALUES (?1,?2,?3,?4,?5)").bind(await sha(tok), p.id, Date.now(), Date.now() + 72 * 3600000, u ? u.email : "admin").run();
+    await audit(db, request, u, "key link", `${p.name}: one-time key link created`);
+    return J({ ok: true, link: `${env.APP_URL || new URL(request.url).origin}/app/key/#${tok}`, expires_hours: 72, ...(await state(env)) });
   } else if (d.action === "pub_rotate") {
-    const key = newKey(); await db.prepare("UPDATE publishers SET key=?2 WHERE id=?1").bind(d.id, key).run(); return J({ ok: true, key, ...(await state(env)) });
+    const key = newKey(); await db.prepare("UPDATE publishers SET key=?2 WHERE id=?1").bind(d.id, key).run(); await db.prepare("DELETE FROM key_shares WHERE pub_id=?1 AND used_ts IS NULL").bind(d.id).run().catch(() => {});
+    await audit(db, request, await currentUser(request, env), "key rotated", String(d.id)); return J({ ok: true, key, ...(await state(env)) });
   } else if (d.action === "pub_key") {
     const p = await db.prepare("SELECT key FROM publishers WHERE id=?1").bind(d.id).first(); return J({ ok: true, key: p && p.key });
   } else if (d.action === "lead_return") {

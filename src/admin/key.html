@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>Your API key · Radar Exchange</title><link rel="icon" href="/app/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app/rx.css?v=1">
+<style>
+.kx{max-width:680px;margin:8vh auto;padding:0 20px;font-family:Geist,system-ui,sans-serif;color:#0B1B3F}
+.kx .card{background:#fff;border:1px solid #E6EAF2;border-radius:18px;padding:28px;box-shadow:0 20px 60px rgba(11,27,63,.08)}
+.kx h1{font:800 28px Archivo,Geist,sans-serif;letter-spacing:-.02em;margin:0 0 6px}.kx p{color:#4B5B78;line-height:1.55}
+.kx .key{font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;background:#0B1B3F;color:#3CE0B5;border-radius:12px;padding:16px;word-break:break-all;margin:14px 0}
+.kx button{border:0;border-radius:999px;padding:12px 20px;font:600 15px Geist,sans-serif;cursor:pointer;background:#3552E6;color:#fff}
+.kx button.ghost{background:#EEF3FF;color:#1E40AF}.kx .warn{background:#FFF3DC;color:#8A5A00;border-radius:12px;padding:12px 14px;font-size:14px}
+.kx .err{background:#FDE8E8;color:#B42318;border-radius:12px;padding:14px;font-size:15px}
+.kx table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}.kx td{padding:7px 4px;border-top:1px solid #EEF1F6}.kx td:first-child{color:#4B5B78;width:40%}
+.kx code{font:13px ui-monospace,Menlo,monospace;background:#F1F4FA;border-radius:6px;padding:2px 6px}
+.kx .brand{display:flex;align-items:center;gap:10px;margin:0 0 18px;color:#0B1B3F;text-decoration:none;font-weight:700}
+</style></head><body>
+<div class="kx">
+ <a class="brand" href="https://homeproradar.com/"><img src="/app/mark.svg" width="28" height="28" alt=""><span>HomeProRadar · Radar Exchange</span></a>
+ <div class="card" id="c">
+  <h1>Your API key</h1>
+  <p>This is a one-time link from your HomeProRadar account manager. When you open it, it shows your API key <b>once</b>, then stops working.</p>
+  <div class="warn">Open it on the computer where you'll save the key into your system. Don't forward this link.</div>
+  <p style="margin-top:18px"><button id="go">Show my API key</button></p>
+ </div>
+ <p style="font-size:12px;color:#6F86A3;margin-top:14px">Every opening of this link is logged.</p>
+</div>
+<script>
+(function(){"use strict";
+var tok=(location.hash||"").slice(1),C=document.getElementById("c");
+function E(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+if(!tok){C.innerHTML='<h1>Link not valid</h1><div class="err">This link is incomplete. Copy the full link from the email, or ask your account manager for a new one.</div>';return}
+document.getElementById("go").addEventListener("click",function(){var b=this;b.disabled=true;b.textContent="Opening…";
+ fetch("/api/pub/claim",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({token:tok})}).then(function(r){return r.json()}).then(function(j){
+  history.replaceState(null,"",location.pathname);
+  if(!j.ok){C.innerHTML='<h1>Link not available</h1><div class="err">'+E(j.error||"Something went wrong.")+'</div>';return}
+  C.innerHTML='<h1>'+E(j.publisher)+'</h1><p>Save this key now in your system (it is not shown again). Send it as <code>Authorization: Bearer &lt;key&gt;</code> on every request.</p>'+
+   '<div class="key" id="k">'+E(j.key)+'</div><p><button id="cp">Copy key</button> <a href="'+E(j.docs)+'" target="_blank" rel="noopener"><button class="ghost" type="button">Open API docs</button></a></p>'+
+   '<table><tr><td>Account mode</td><td><b>'+E(j.mode==="live"?"LIVE":j.mode==="paused"?"Paused":"TEST")+'</b>'+(j.mode!=="live"?' (nothing is sold or paid until we switch you to live together)':'')+'</td></tr><tr><td>Categories</td><td>'+E((j.verticals||[]).join(", "))+'</td></tr>'+
+   '<tr><td>Base URL</td><td><code>'+E(j.endpoints.base)+'</code></td></tr><tr><td>1. Pre-ping (optional)</td><td><code>'+E(j.endpoints.preping)+'</code></td></tr><tr><td>2. Ping</td><td><code>'+E(j.endpoints.ping)+'</code></td></tr><tr><td>3. Post</td><td><code>'+E(j.endpoints.post)+'</code></td></tr><tr><td>Your stats</td><td><code>'+E(j.endpoints.me)+'</code></td></tr><tr><td>Opt-outs</td><td><code>'+E(j.endpoints.optout)+'</code></td></tr></table>';
+  document.getElementById("cp").addEventListener("click",function(){var t=document.getElementById("k").textContent,x=this;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){x.textContent="Copied ✓"}).catch(function(){var r=document.createRange();r.selectNodeContents(document.getElementById("k"));var s=getSelection();s.removeAllRanges();s.addRange(r);x.textContent="Selected, press Cmd/Ctrl+C"})});
+ }).catch(function(){b.disabled=false;b.textContent="Try again";});
+});
+})();
+</script></body></html>

@@ -139,6 +139,8 @@ import quote_funnel, funnel_cfg
 _QFS = {}
 APP_GATE = """<script>fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(!j.user){location.href="/app/";return}window.RX_USER=j.user;document.documentElement.classList.add("ok");
 var b=document.getElementById("rxback");if(b)b.href=j.user.role==="admin"?"/app/admin/":"/app/portal/";var k=document.getElementById("key");if(k&&!k.value&&j.user.role==="publisher")fetch("/api/pub/account",{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(a){if(a.key)k.value=a.key})}).catch(function(){location.href="/app/"})</script>"""
+# API docs are public (a spec has no secrets; partners get it before they have a login). Signed-in users still get the back link.
+DOCS_GATE = """<script>document.documentElement.classList.add("ok");fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.json()}).then(function(j){var b=document.getElementById("rxback");if(!b)return;if(!j.user){b.textContent="Sign in";b.href="/app/";return}b.href=j.user.role==="admin"?"/app/admin/":"/app/portal/"}).catch(function(){})</script>"""
 APP_BAR = ('<header class="rxbar"><a class="rxb" href="/app/"><img src="/app/mark.svg" width="26" height="26" alt=""><span><b>Radar Exchange</b> {sub}</span></a>'
            '<nav><a href="/app/docs/">API docs</a><a href="/app/sandbox/">Sandbox</a><a id="rxback" href="/app/">← Back to dashboard</a></nav></header>')
 APP_CSS = ('<link rel="stylesheet" href="/app/rx.css?v=1"><style>html:not(.ok) body{visibility:hidden}body{background:var(--paper)!important;font-family:Geist,system-ui,sans-serif!important}'
@@ -147,7 +149,7 @@ APP_CSS = ('<link rel="stylesheet" href="/app/rx.css?v=1"><style>html:not(.ok) b
            'button{background:#FFB547!important;color:#1A1100!important;border-radius:999px!important}button#bpp{background:#07111F!important;color:#3CE0B5!important}pre{background:#07111F!important}</style>')
 def write_app(out):
     A = os.path.join(ROOT, "admin"); d = os.path.join(out, "app")
-    for sub in ("", "admin", "portal", "docs", "sandbox", "fonts"): os.makedirs(os.path.join(d, sub), exist_ok=True)
+    for sub in ("", "admin", "portal", "docs", "sandbox", "fonts", "key"): os.makedirs(os.path.join(d, sub), exist_ok=True)
     for f in os.listdir(os.path.join(A, "fonts")): shutil.copy(os.path.join(A, "fonts", f), os.path.join(d, "fonts", f))
     for f in ("rx.css", "mark.svg"): shutil.copy(os.path.join(A, f), os.path.join(d, f))
     # guard: the live app pages are sometimes edited in public/ directly; never let a build overwrite them with an older src copy
@@ -158,9 +160,10 @@ def write_app(out):
     shutil.copy(os.path.join(A, "app.html"), os.path.join(d, "index.html"))
     shutil.copy(os.path.join(A, "leads-admin.html"), os.path.join(d, "admin", "index.html"))
     shutil.copy(os.path.join(A, "portal.html"), os.path.join(d, "portal", "index.html"))
+    shutil.copy(os.path.join(A, "key.html"), os.path.join(d, "key", "index.html"))   # one-time API key link for publishers (public, token in the URL hash)
     for src, dst, sub in (("publisher-spec.html", "docs", "API docs"), ("publisher-console.html", "sandbox", "Sandbox")):
         h = open(os.path.join(A, src), encoding="utf-8").read()
-        h = h.replace('<link rel="icon" href="/favicon.svg" type="image/svg+xml">', '<link rel="icon" href="/app/mark.svg" type="image/svg+xml">' + APP_CSS + APP_GATE)
+        h = h.replace('<link rel="icon" href="/favicon.svg" type="image/svg+xml">', '<link rel="icon" href="/app/mark.svg" type="image/svg+xml">' + APP_CSS + (DOCS_GATE if dst == "docs" else APP_GATE))
         h = re.sub(r"<header>.*?</header>", lambda m: APP_BAR.format(sub=sub) + m.group(0), h, count=1, flags=re.S)
         h = h.replace("/publisher-console/", "/app/sandbox/").replace("/publisher-spec/", "/app/docs/").replace('call("/v1/', 'call("/v1/')
         open(os.path.join(d, dst, "index.html"), "w", encoding="utf-8").write(h)

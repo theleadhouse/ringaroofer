@@ -1,6 +1,7 @@
 /**
  * Publisher traffic log (admin only): every pre-ping, ping and post from one publisher, with each buyer's answer and the field checks.
- *   GET /api/admin/pubpings?pub=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD   (US Eastern, default today)   &format=csv for a download
+ *   GET /api/admin/pubpings?pub=<id|all>&from=YYYY-MM-DD&to=YYYY-MM-DD   (US Eastern, default today)   &format=csv for a download
+ *   &mode=test|live to filter · &full=1 returns every row (for reconciling against a partner's report)
  * No contact details are returned (pings never carry them; posts are summarised as sold/rejected + reason).
  */
 import { isAdmin } from "../../_lib/session.js";
@@ -16,18 +17,21 @@ export async function onRequestGet({ request, env }) {
   const db = env.LEADS_DB; if (!db) return J({ error: "no_db" }, 503);
   await init(db);
   const u = new URL(request.url), R = range(u), pid = (u.searchParams.get("pub") || "").slice(0, 40);
-  const pub = await db.prepare("SELECT id, name, mode, verticals, buyers, share, fixed, daily_cap, hourly_cap, rpm FROM publishers WHERE id=?1").bind(pid).first();
+  const ALL = pid === "all", md = u.searchParams.get("mode"), tf = md === "test" ? " AND test=1" : md === "live" ? " AND test=0" : "";
+  const names = Object.fromEntries(((await db.prepare("SELECT id, name FROM publishers").all()).results || []).map((p) => [p.id, p.name]));
+  const pub = ALL ? { id: "all", name: "All publishers", mode: "", verticals: "", buyers: "" }
+    : await db.prepare("SELECT id, name, mode, verticals, buyers, share, fixed, daily_cap, hourly_cap, rpm FROM publishers WHERE id=?1").bind(pid).first();
   if (!pub) return J({ error: "unknown publisher" }, 404);
-
-  const pings = (await db.prepare(`SELECT id, ts, test, lead, offers, top, payout, status, reason, sold, lead_id, returned FROM pubpings WHERE pub_id=?1 AND ts>=?2 AND ts<?3 ORDER BY ts DESC LIMIT 2000`)
-    .bind(pid, R.since, R.until).all()).results || [];
+  const W = ALL ? "1=1" : "pub_id=?3";
+  const pings = (await db.prepare(`SELECT id, pub_id, ts, test, lead, offers, top, payout, status, reason, sold, lead_id, returned FROM pubpings WHERE ${W} AND ts>=?1 AND ts<?2${tf} ORDER BY ts DESC LIMIT 10000`)
+    .bind(...(ALL ? [R.since, R.until] : [R.since, R.until, pid])).all()).results || [];
   let pre = [];
-  try { pre = (await db.prepare(`SELECT ts, test, vertical, zip, state, ok, reason FROM prepings WHERE pub_id=?1 AND ts>=?2 AND ts<?3 ORDER BY ts DESC LIMIT 2000`).bind(pid, R.since, R.until).all()).results || []; } catch {}
+  try { pre = (await db.prepare(`SELECT ts, test, vertical, zip, state, ok, reason FROM prepings WHERE ${W} AND ts>=?1 AND ts<?2${tf} ORDER BY ts DESC LIMIT 10000`).bind(...(ALL ? [R.since, R.until] : [R.since, R.until, pid])).all()).results || []; } catch {}
 
   const rows = pings.map((p) => {
     const l = parse(p.lead, {}), at = parse(p.offers, []);
     return {
-      ts: p.ts, ping_id: p.id, test: !!p.test, vertical: l.vertical || "", zip: l.zip || "", city: l.city || "", state: l.state || "", project: l.project || "",
+      ts: p.ts, ping_id: p.id, publisher: names[p.pub_id] || p.pub_id, test: !!p.test, vertical: l.vertical || "", zip: l.zip || "", city: l.city || "", state: l.state || "", project: l.project || "",
       material: l.material || "", sub_id: l.sub_id || "", landing_page: l.landing_page || "", trustedform: l.xxTrustedFormCertUrl || "",
       consent_ok: /homeproradar/i.test(l.consent_text || ""), status: p.status, reason: p.reason || "", top: r2(p.top), payout: r2(p.payout), sold: !!p.sold, returned: !!p.returned, lead_id: p.lead_id || "",
       buyers: at.map((a) => ({ name: a.name, stage: a.stage, status: a.status, price: r2(a.price), ms: a.ms || 0, error: a.error || "", simulated: !!a.simulated, live: !!a.live,
@@ -55,10 +59,11 @@ export async function onRequestGet({ request, env }) {
 
   if (u.searchParams.get("format") === "csv") {
     const esc = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
-    const head = ["time_utc", "ping_id", "test", "vertical", "zip", "city", "state", "project", "sub_id", "status", "reason", "our_bid", "their_payout", "posted", "sold", "returned", "buyers"];
-    const lines = rows.map((r) => [new Date(r.ts).toISOString(), r.ping_id, r.test ? 1 : 0, r.vertical, r.zip, r.city, r.state, r.project, r.sub_id, r.status, r.reason, r.top, r.payout,
+    const head = ["time_utc", "ping_id", "publisher", "test", "vertical", "zip", "city", "state", "project", "sub_id", "status", "reason", "our_bid", "their_payout", "posted", "sold", "returned", "buyers"];
+    const lines = rows.map((r) => [new Date(r.ts).toISOString(), r.ping_id, r.publisher, r.test ? 1 : 0, r.vertical, r.zip, r.city, r.state, r.project, r.sub_id, r.status, r.reason, r.top, r.payout,
       r.lead_id ? 1 : 0, r.sold ? 1 : 0, r.returned ? 1 : 0, r.buyers.map((b) => `${b.name} ${b.stage} ${b.status}${b.price ? " $" + b.price : ""}${b.error ? " (" + b.error + ")" : ""}`).join(" | ")].map(esc).join(","));
     return new Response([head.join(","), ...lines].join("\n"), { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="${pub.name.replace(/\W+/g, "_")}_pings_${R.from}_${R.to}.csv"`, "Cache-Control": "no-store" } });
   }
-  return J({ publisher: pub, from: R.from, to: R.to, summary, rows: rows.slice(0, 500) });
+  if (u.searchParams.get("full") === "1") return J({ publisher: pub, from: R.from, to: R.to, summary, rows: rows.map((r) => ({ ping_id: r.ping_id, ts: r.ts, test: r.test, status: r.status, sold: r.sold, posted: !!r.lead_id, top: r.top, payout: r.payout, returned: r.returned, zip: r.zip, reason: r.reason })) });
+  return J({ publisher: pub, from: R.from, to: R.to, summary, rows: rows.slice(0, 500), total_rows: rows.length });
 }
