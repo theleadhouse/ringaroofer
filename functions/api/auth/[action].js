@@ -33,7 +33,16 @@ async function issueCode(env, db, u) {
   return { ticket, sent };
 }
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest(ctx) {
+  // Any unexpected failure answers in JSON with a short reason (and is written to the security log), never a blank 500 page.
+  try { return await handle(ctx); }
+  catch (e) {
+    const msg = String((e && e.message) || e).slice(0, 200);
+    try { await ctx.env.LEADS_DB.prepare("INSERT INTO audit (ts, user_id, email, action, detail, ip) VALUES (?1,'','system','auth error',?2,?3)").bind(Date.now(), `${ctx.params.action}: ${msg}`, ctx.request.headers.get("CF-Connecting-IP") || "").run(); } catch {}
+    return J({ error: "Sign-in hit a server error: " + msg + ". Try again in a moment." }, 500);
+  }
+}
+async function handle({ request, env, params }) {
   const db = env.LEADS_DB; if (!db) return J({ error: "not ready" }, 503);
   await initAuth(db);
   const a = params.action, m = request.method, ip = request.headers.get("CF-Connecting-IP") || "";
