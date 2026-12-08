@@ -19,7 +19,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const dp = await dupe(db, ph, "", test); if (dp) return J({ status: "rejected", reason: dp });
   if (!lead.city || !lead.state) { const pl = await zipPlace(lead.zip); if (pl) { lead.city = lead.city || pl.city; lead.state = lead.state || pl.state; } }
   if (!lead.state) return J({ status: "rejected", reason: "unknown zip" });
-  const g = gate(pub, lead.state) || ageCheck(pub, d.lead_created_at); if (g) return J({ status: "rejected", reason: g });
+  const g = gate(pub, lead.state, lead.sub_id) || ageCheck(pub, d.lead_created_at); if (g) return J({ status: "rejected", reason: g });
   lead.source = "publisher"; lead.source_site = `pub:${pub.name}`; lead.pub_id = pub.id;
   const P = await pingAll(env, lead, (await pubRoute(env, pub)).opts);   // test → Demo Buyer only; uat → mapped buyers' test systems; live → mapped live buyers
   const R = rulesOf(pub);

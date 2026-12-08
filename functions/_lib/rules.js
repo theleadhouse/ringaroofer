@@ -3,7 +3,7 @@
 import { etDay } from "./range.js";
 
 const US = "AL,AK,AZ,AR,CA,CO,CT,DE,DC,FL,GA,HI,ID,IL,IN,IA,KS,KY,LA,ME,MD,MA,MI,MN,MS,MO,MT,NE,NV,NH,NJ,NM,NY,NC,ND,OH,OK,OR,PA,RI,SC,SD,TN,TX,UT,VT,VA,WA,WV,WI,WY".split(",");
-export const DEFAULT_RULES = { min_bid: 0, states: "", hours: "", days: "", max_age_min: 15, field_map: "" };
+export const DEFAULT_RULES = { min_bid: 0, states: "", hours: "", days: "", max_age_min: 15, field_map: "", block_subs: "" };
 export function rulesOf(pub) {
   let r = {}; try { r = JSON.parse(pub.rules || "{}"); } catch {}
   return { ...DEFAULT_RULES, ...r };
@@ -15,7 +15,8 @@ export function cleanRules(d) {
   const days = String(d.days || "").toLowerCase().replace(/[^a-z,]/g, "").split(",").filter((x) => ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].includes(x));
   const fm = String(d.field_map || "").split(/\n|;/).map((l) => l.trim()).filter((l) => /^[\w.-]{1,60}\s*=\s*[\w.-]{1,60}$/.test(l)).slice(0, 60).join("\n");
   return { min_bid: Math.max(0, Math.min(500, parseFloat(d.min_bid) || 0)), states: [...new Set(st)].join(","), hours: okH, days: days.join(","),
-    max_age_min: Math.max(0, Math.min(1440, parseInt(d.max_age_min, 10) || 0)), field_map: fm };
+    max_age_min: Math.max(0, Math.min(1440, parseInt(d.max_age_min, 10) || 0)), field_map: fm,
+    block_subs: [...new Set(String(d.block_subs || "").split(/[,\n]/).map((s) => s.trim()).filter(Boolean).map((s) => s.slice(0, 60)))].slice(0, 200).join(",") };
 }
 /** Their field names -> ours (lines "their_field=our_field"). Our own names always pass through. */
 export function mapFields(pub, d) {
@@ -33,8 +34,9 @@ function etNow() {
   return { hour: parseInt(p.hour, 10) % 24, dow: String(p.weekday || "").slice(0, 3).toLowerCase() };
 }
 /** Checks that need only ZIP/state and the clock (pre-ping and ping). "" = pass, otherwise the reason. */
-export function gate(pub, state) {
+export function gate(pub, state, subId) {
   const r = rulesOf(pub);
+  if (r.block_subs && subId && r.block_subs.split(",").map((s) => s.toLowerCase()).includes(String(subId).trim().toLowerCase())) return `sub_id ${String(subId).slice(0, 60)} is blocked`;
   if (r.states && state && !r.states.split(",").includes(state)) return `state ${state} is not open for you`;
   const n = etNow();
   if (r.days && !r.days.split(",").includes(n.dow)) return "outside your accepted days (US Eastern)";

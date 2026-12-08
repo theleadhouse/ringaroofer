@@ -35,6 +35,7 @@ async function state(env) {
     publishers: await Promise.all(pubs.map(async (p) => { const { key, onboard, ...rest } = p; let recon = null; try { recon = (JSON.parse(onboard || "{}").reconciled || {}).summary || null; } catch {}
       let today = null; try { today = await db.prepare("SELECT COUNT(*) pings, SUM(sold) sold, SUM(CASE WHEN sold=1 AND test=0 THEN payout ELSE 0 END) owed FROM pubpings WHERE pub_id=?1 AND ts>?2").bind(p.id, Date.now() - 86400000).first(); } catch {}
       return { ...rest, rules: rulesOf(p), key_hint: key.slice(0, 8) + "…" + key.slice(-4), stats: { ...(S[p.id] || {}), ...(QS[p.id] || {}) }, last24: today || {}, onboarding: await checklist(db, p), recon }; })),
+    default_rules: await (async () => { try { const r = await db.prepare("SELECT v FROM settings WHERE k='rules:default'").first(); return r ? JSON.parse(r.v) : cleanRules({ max_age_min: 15 }); } catch { return cleanRules({ max_age_min: 15 }); } })(),
     protection: { trustedform: tfReady(env), alerts_email: mailReady(env), alert_to: env.ALERT_EMAIL || "all admins", circuits: await circuitState(env) } };
 }
 export async function onRequestGet({ request, env }) {
@@ -67,6 +68,7 @@ export async function onRequestPost({ request, env }) {
         String(d.verticals || "roofing").toLowerCase().replace(/[^a-z,]/g, "") || "roofing", Math.max(0, parseInt(d.daily_cap, 10) || 0), Date.now(), String(d.note || "").slice(0, 200),
         d.rpm != null && d.rpm !== "" ? Math.max(0, parseInt(d.rpm, 10) || 0) : 60, Math.max(0, parseInt(d.hourly_cap, 10) || 0)).run();
     if (d.buyers) await db.prepare("UPDATE publishers SET buyers=?2 WHERE id=?1").bind(id, String(d.buyers).toLowerCase().replace(/[^a-z,]/g, "")).run();
+    { const dr = await db.prepare("SELECT v FROM settings WHERE k='rules:default'").first(); await db.prepare("UPDATE publishers SET rules=?2 WHERE id=?1").bind(id, dr ? dr.v : JSON.stringify(cleanRules({ max_age_min: 15 }))).run(); }   // new publishers start with the default rules
     return J({ ok: true, id, key, ...(await state(env)) });
   } else if (d.action === "pub_update") {
     const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
@@ -88,6 +90,10 @@ export async function onRequestPost({ request, env }) {
     const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
     const r = cleanRules(d.rules || {}); await db.prepare("UPDATE publishers SET rules=?2 WHERE id=?1").bind(p.id, JSON.stringify(r)).run();
     await audit(db, request, await currentUser(request, env), "publisher rules", `${p.name}: ${JSON.stringify(r).slice(0, 250)}`);
+  } else if (d.action === "rules_default") {
+    const r = cleanRules(d.rules || {}); await set("rules:default", JSON.stringify(r));
+    await audit(db, request, await currentUser(request, env), "default rules", JSON.stringify(r).slice(0, 250));
+    if (d.apply_to) { const p = await db.prepare("SELECT id, name FROM publishers WHERE id=?1").bind(d.apply_to).first(); if (p) await db.prepare("UPDATE publishers SET rules=?2 WHERE id=?1").bind(p.id, JSON.stringify(r)).run(); }
   } else if (d.action === "alert_test") {
     if (!mailReady(env)) return J({ error: "Email sending is not set up (RESEND_API_KEY / AUTH_FROM)." }, 400);
     const sent = await alert(env, "test:" + Date.now(), "Test alert", "This is a test alert from the Radar console. Alerts come here when a publisher is auto-paused, a buyer stops answering, or TrustedForm checks fail, plus a daily summary after 8 AM ET.", 0);

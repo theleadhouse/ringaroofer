@@ -53,7 +53,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <tr><td><code>ip_address</code></td><td class="req">required</td><td>Consumer's IP address</td></tr>
 <tr><td><code>user_agent</code></td><td class="opt">optional</td><td>Consumer's browser user agent</td></tr>
 <tr><td><code>lead_created_at</code></td><td class="opt">optional</td><td>ISO 8601 time the form was submitted</td></tr>
-<tr><td><code>sub_id</code></td><td class="opt">optional</td><td>Your own tracking ID (campaign, ad set). We report results per sub ID.</td></tr>
+<tr><td><code>sub_id</code></td><td class="opt">optional</td><td>Your own traffic source ID (campaign, ad set, affiliate). Please always send it: we report results per sub ID, and a single sub ID can be paused without stopping your whole account. Your company is identified by your API key, so you don't need to send your company name.</td></tr>
 <tr><td><code>best_time_to_call</code></td><td class="opt">optional</td><td><code>morning</code>, <code>afternoon</code>, <code>evening</code>, <code>anytime</code> (default)</td></tr></table>
 <pre>POST /v1/ping
 {
