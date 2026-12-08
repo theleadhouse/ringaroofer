@@ -5,9 +5,12 @@
  *   spend    ad spend per day / site / channel (entered on the dashboard)
  * Tables are created on first use. If LEADS_DB isn't bound, logging is skipped (the lead still goes to the buyers).
  */
-let ready = null;
-export function init(db) {
-  if (!ready) ready = db.batch([
+// Never share one promise between requests (Workers refuse to settle a promise created by a request that has ended):
+// each request runs its own (idempotent) setup until one has finished, then everyone skips it.
+let done = false;
+export async function init(db) { if (done) return; await setup(db); done = true; }
+function setup(db) {
+  return db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS leads (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, site TEXT, vertical TEXT, test INTEGER DEFAULT 0,
       source TEXT, campaign TEXT, page TEXT, zip TEXT, city TEXT, state TEXT, material TEXT, project TEXT,
       first_name TEXT, last_name TEXT, phone TEXT, email TEXT, address TEXT, tf TEXT, jornaya TEXT,
@@ -44,8 +47,7 @@ export function init(db) {
       "ALTER TABLE leads ADD COLUMN ret_revenue REAL DEFAULT 0", "ALTER TABLE leads ADD COLUMN ret_payout REAL DEFAULT 0", "ALTER TABLE pubpings ADD COLUMN returned INTEGER DEFAULT 0", "ALTER TABLE publishers ADD COLUMN buyers TEXT DEFAULT ''", "ALTER TABLE publishers ADD COLUMN onboard TEXT DEFAULT '{}'", "ALTER TABLE publishers ADD COLUMN rules TEXT DEFAULT '{}'",
       "CREATE TABLE IF NOT EXISTS key_shares (token_hash TEXT PRIMARY KEY, pub_id TEXT NOT NULL, created INTEGER, exp INTEGER, by_email TEXT, used_ts INTEGER, used_ip TEXT)"]) { try { await db.prepare(sql).run(); } catch {} }
     try { await db.prepare("CREATE INDEX IF NOT EXISTS leads_phash ON leads (phone_hash, ts)").run(); } catch {}
-  }).catch((e) => { ready = null; throw e; });
-  return ready;
+  });
 }
 
 /** SHA-256 hex. Phones are hashed as 10 digits, emails lowercase. */

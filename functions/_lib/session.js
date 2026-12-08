@@ -8,17 +8,17 @@ import { init, sha } from "./leadlog.js";
 
 export const COOKIE = "rx_s";
 const HOURS = 12;
-let ready = null;
-export function initAuth(db) {
-  if (!ready) ready = init(db).then(() => db.batch([
+let authDone = false;   // per-request setup until done (no promise shared across requests)
+export async function initAuth(db) { if (authDone) return; await setupAuth(db); authDone = true; }
+function setupAuth(db) {
+  return init(db).then(() => db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, role TEXT NOT NULL, pub_id TEXT, pw_hash TEXT, pw_salt TEXT,
       status TEXT DEFAULT 'invited', invite_hash TEXT, invite_exp INTEGER, two_step INTEGER DEFAULT 0, created INTEGER, last_login INTEGER)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created INTEGER, expires INTEGER, ip TEXT, ua TEXT)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS login_codes (ticket_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, code_hash TEXT, exp INTEGER, tries INTEGER DEFAULT 0)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS login_fails (k TEXT NOT NULL, ts INTEGER NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, user_id TEXT, email TEXT, action TEXT, detail TEXT, ip TEXT)`),
-  ])).catch((e) => { ready = null; throw e; });
-  return ready;
+  ]));
 }
 
 const b64 = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
