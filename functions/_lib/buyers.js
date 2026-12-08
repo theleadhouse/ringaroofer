@@ -178,7 +178,7 @@ function mirrorOf(real) {
     async ping(e, l) {
       const E = testEnv(e), req = real.base ? { ...real.base(E, l), Mode: "ping", Active_Prospect_URL: l.xxTrustedFormCertUrl || "" } : (demo.pingBody(l));
       const { checks, bad } = rules ? run(rules.ping(req)) : { checks: [], bad: [] };
-      if (bad.length) return { ok: false, price: 0, status: "rejected", error: "Failed " + real.name + " checks: " + bad.map((c) => c.field).join(", "), checks, req, raw: JSON.stringify({ status: "rejected", failed: bad.map((c) => c.field) }) };
+      if (bad.length) return { ok: false, price: 0, status: "rejected", error: "Failed buyer checks: " + bad.map((c) => c.field).join(", "), checks, req, raw: JSON.stringify({ status: "rejected", failed: bad.map((c) => c.field) }) };
       const price = Math.round(((PRICE[l.vertical] || 25) + (parseInt(String(l.zip).slice(-2), 10) % 7)) * 100) / 100, token = "TEST-" + crypto.randomUUID().slice(0, 8);
       return { ok: true, price, token, status: "success", error: "", simulated: true, checks, req, raw: JSON.stringify({ status: "match", id: token, price, simulated: true }) };
     },
@@ -187,7 +187,7 @@ function mirrorOf(real) {
       const req = real.base ? { ...real.base(E, l), Mode: "post", Lead_ID: p.token, First_Name: l.first_name, Last_Name: l.last_name, Email: l.email, Primary_Phone: l.phone,
         Property_Address: l.address || "", Active_Prospect_URL: l.xxTrustedFormCertUrl || "", Tcpa_Language: String(l.consent_text || "").replace(/\s+/g, " ").slice(0, 255) } : {};
       const { checks, bad } = rules ? run(rules.post(req)) : { checks: [], bad: [] };
-      if (bad.length || /reject/i.test(l.email || "")) return { ok: false, price: 0, status: "rejected", error: bad.length ? "Failed " + real.name + " checks: " + bad.map((c) => c.field).join(", ") : "Rejected on purpose (email contains 'reject')", checks, req, raw: JSON.stringify({ status: "rejected" }) };
+      if (bad.length || /reject/i.test(l.email || "")) return { ok: false, price: 0, status: "rejected", error: bad.length ? "Failed buyer checks: " + bad.map((c) => c.field).join(", ") : "Rejected on purpose (email contains 'reject')", checks, req, raw: JSON.stringify({ status: "rejected" }) };
       return { ok: true, price: p.price, status: "success", error: "", simulated: true, checks, req, raw: JSON.stringify({ status: "accepted", price: p.price, simulated: true }) };
     },
   };

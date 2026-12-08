@@ -68,6 +68,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
   "ip_address": "203.0.113.10",
   "user_agent": "Mozilla/5.0 ...",
   "sub_id": "fb-campaign-12",
+  "lead_created_at": "2026-12-08T14:02:11Z",
   "phone_hash": "9f86d08..."          (optional: lets us refuse duplicates before asking buyers)
 }</pre>
 <p><b>Ping answers</b></p>
@@ -84,6 +85,60 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <p><b>Post answers</b></p>
 <pre>{ "status": "accepted", "payout": 26.25, "currency": "USD", "lead_id": "4bb05f0f-...", "test": true }
 { "status": "rejected", "reason": "duplicate phone in last 30 days" }</pre></section>
+<section><h2>Full example: one test lead, start to finish</h2>
+<p>This is a real run against your test account (key shortened, test contact details). Your system needs exactly these three calls. In test mode every answer carries <code>"test": true</code> and nothing is sold or paid.</p>
+<p><b>1. Pre-ping</b> (free, optional): is this ZIP and category open for you?</p>
+<pre>curl -X POST https://api.homeproradar.com/v1/preping \
+  -H "Authorization: Bearer rx_YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{"vertical":"roofing","zip":"75201","project":"replace","sub_id":"fb-campaign-12"}'
+
+200 OK
+{"status":"accepted","city":"Dallas","state":"TX","next":"send the ping","test":true}</pre>
+<p><b>2. Ping</b>: the lead without name, phone or email. We ask our buyers and answer with your payout.</p>
+<pre>curl -X POST https://api.homeproradar.com/v1/ping \
+  -H "Authorization: Bearer rx_YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{"vertical":"roofing","project":"replace","roof_material":"asphalt","zip":"75201","homeowner":true,
+       "trustedform_cert_url":"https://cert.trustedform.com/&lt;40-character certificate id&gt;",
+       "tcpa_consent_text":"By clicking Get Quotes, I agree that HomeProRadar and its marketing partners may contact me ...",
+       "landing_page_url":"https://yoursite.com/roofing","ip_address":"203.0.113.10",
+       "sub_id":"fb-campaign-12","lead_created_at":"2026-12-08T14:02:11Z"}'
+
+200 OK
+{"status":"accepted","ping_id":"P-32fd4a4ff712415ea51f","payout":29.25,"currency":"USD","expires_in":120,"test":true}</pre>
+<p><b>3. Post</b>: within 2 minutes, the full lead with the <code>ping_id</code>. The phone and email must be the ones typed on the form that made the TrustedForm certificate.</p>
+<pre>curl -X POST https://api.homeproradar.com/v1/post \
+  -H "Authorization: Bearer rx_YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{"ping_id":"P-32fd4a4ff712415ea51f","first_name":"Jane","last_name":"Smith",
+       "phone":"2145550147","email":"jane@example.com","address":"1201 Main St"}'
+
+200 OK
+{"status":"accepted","payout":29.25,"currency":"USD","lead_id":"ef1ff247-50a0-47aa-9a63-f31fbd0d6db6","test":true}</pre>
+<p>Store our <code>ping_id</code> and <code>lead_id</code> with the lead on your side. We reconcile by <code>ping_id</code>.</p>
+<p><b>Same lead, refused at each step</b> (examples from the same test run):</p>
+<pre>Post again with the same ping_id   {"status":"rejected","reason":"ping already sold"}
+New ping, same phone, then post    {"status":"rejected","reason":"duplicate phone in last 30 days"}
+Post with no street number         {"status":"rejected","reason":"address (street address of the job) is required for roofing"}
+Certificate not real / expired     {"status":"rejected","reason":"TrustedForm: certificate not found or expired (test)"}
+Consent missing HomeProRadar       {"status":"rejected","reason":"Failed buyer checks: Tcpa_Language names HomeProRadar (test)"}</pre></section>
+<section><h2>Every answer you can get</h2>
+<p>Business results always come back as <b>HTTP 200</b> with <code>status</code> = <code>accepted</code> or <code>rejected</code> and a plain <code>reason</code>. Only these use other HTTP codes:</p>
+<table><tr><th>HTTP</th><th>When</th><th>What to do</th></tr>
+<tr><td>400</td><td>Body is not JSON or form data</td><td>Send <code>Content-Type: application/json</code></td></tr>
+<tr><td>401</td><td>Missing or wrong API key</td><td>Check the key; ask us for a new one</td></tr>
+<tr><td>429</td><td>Over your requests-per-minute limit</td><td>Wait <code>retry_after</code> seconds</td></tr>
+<tr><td>503</td><td>Service briefly unavailable</td><td>Retry after a few seconds</td></tr></table>
+<p><b>Refusal reasons</b> (<code>reason</code>), grouped by step:</p>
+<table><tr><th>Step</th><th>Reasons</th></tr>
+<tr><td>Any</td><td>publisher paused · rate limit · hourly cap reached · daily cap reached</td></tr>
+<tr><td>Pre-ping / ping</td><td>not approved for &lt;vertical&gt; · zip must be 5 digits · unknown zip · homeowner must be true · project must be one of … · trustedform_cert_url is required · tcpa_consent_text is required · landing_page_url is required · ip_address is required · state XX is not open for you · outside your accepted hours/days · lead is N minutes old · sub_id … is blocked · consumer opted out · duplicate phone in last 30 days · no buyer for this lead</td></tr>
+<tr><td>Post</td><td>unknown ping_id · ping already sold / rejected · ping expired (post within 2 minutes) · first_name and last_name are required · phone must be a valid 10-digit US number · email is invalid · address (street address of the job) is required for roofing · TrustedForm: … · duplicate phone in last 30 days · consumer opted out · rejected by buyer</td></tr></table>
+<p>In test mode, reasons end with <code>(test)</code>.</p></section>
+<section><h2>Testing checklist (before we switch you to live)</h2>
+<ol><li>Send 10 to 15 test leads from your real form flow (real TrustedForm certificates, real consent text naming HomeProRadar).</li>
+<li>Include a few that should fail (renter, same phone twice) to confirm your system reads our <code>reason</code>.</li>
+<li>Export those leads from your system (our <code>ping_id</code>, status, payout) and send us the CSV. We match it against our log.</li>
+<li>Send your landing page URL(s) and a form screenshot for our buyer's approval.</li>
+<li>We switch you to live together, starting with a small daily cap.</li></ol></section>
 <section><h2>Limits</h2>
 <p>Every key has a speed limit (default <b>60 requests per minute</b>, pre-pings and pings together) and can have hourly and daily caps on sold leads. When you hit one we answer at once:</p>
 <pre>HTTP 429  { "status": "rejected", "reason": "rate limit: max 60 requests per minute", "retry_after": 60 }
