@@ -150,6 +150,11 @@ def write_app(out):
     for sub in ("", "admin", "portal", "docs", "sandbox", "fonts"): os.makedirs(os.path.join(d, sub), exist_ok=True)
     for f in os.listdir(os.path.join(A, "fonts")): shutil.copy(os.path.join(A, "fonts", f), os.path.join(d, "fonts", f))
     for f in ("rx.css", "mark.svg"): shutil.copy(os.path.join(A, f), os.path.join(d, f))
+    # guard: the live app pages are sometimes edited in public/ directly; never let a build overwrite them with an older src copy
+    for s_, dst_ in (("app.html", "index.html"), ("leads-admin.html", "admin/index.html"), ("portal.html", "portal/index.html")):
+        dp = os.path.join(d, dst_)
+        if os.path.exists(dp) and open(dp, encoding="utf-8").read() != open(os.path.join(A, s_), encoding="utf-8").read():
+            raise SystemExit(f"public/app/{dst_} differs from src/admin/{s_}: copy the newer one into src/admin first, then build")
     shutil.copy(os.path.join(A, "app.html"), os.path.join(d, "index.html"))
     shutil.copy(os.path.join(A, "leads-admin.html"), os.path.join(d, "admin", "index.html"))
     shutil.copy(os.path.join(A, "portal.html"), os.path.join(d, "portal", "index.html"))

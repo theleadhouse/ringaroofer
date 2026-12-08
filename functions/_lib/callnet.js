@@ -18,6 +18,9 @@ export const SOURCES = [
     hours: "Buyer hours · Eastern", note: "22% margin." },
   { id: "own-sites", name: "Our sites", kind: "Owned", role: "Calls from our own websites and ads", trades: ["HVAC", "Plumbing", "Pest control", "Roofing", "Water damage", "Bath", "Gutters", "Fire"], status: "live",
     path: "Site phone numbers → TrackDrive offers by trade", hours: "Buyer hours", note: "Google/Bing ads run per site." },
+  { id: "arbitrage-leads", name: "Arbitrage Leads", kind: "Partner", role: "We buy calls (their web leads come in separately as a Radar publisher)", trades: ["HVAC", "Plumbing", "Roofing"], status: "pending",
+    path: "Their RTB pings a TrackDrive traffic source of their own (one per trade) → same buyer auction → calls ring our TrackDrive numbers",
+    hours: "Buyer hours · Eastern", note: "Waiting on them to confirm inbound consumer calls (not call-center transfers). Pay 90% of the buyer price via TrackDrive, 90 s billable." },
   { id: "partners", name: "Partner sources", kind: "Partners", role: "Calls sent by partner networks", trades: ["HVAC", "Pest control", "Plumbing", "Roofing"], status: "live",
     path: "Partners ping TrackDrive → same buyer auction", hours: "Buyer hours", note: "Each partner is its own TrackDrive traffic source." },
 ];

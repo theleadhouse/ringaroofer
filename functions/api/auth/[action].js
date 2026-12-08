@@ -37,7 +37,7 @@ export async function onRequest({ request, env, params }) {
   const db = env.LEADS_DB; if (!db) return J({ error: "not ready" }, 503);
   await initAuth(db);
   const a = params.action, m = request.method, ip = request.headers.get("CF-Connecting-IP") || "";
-  let d = {}; if (m === "POST") { try { d = await request.json(); } catch { return J({ error: "bad json" }, 400); } }
+  let d = {}; if (m === "POST") { const raw = await request.text(); if (raw.trim()) { try { d = JSON.parse(raw); } catch { return J({ error: "bad json" }, 400); } } }
   const me = await currentUser(request, env);
 
   if (a === "me" && m === "GET") {

@@ -59,7 +59,7 @@ $("#csv").addEventListener("click",function(){var c=["ts","ping_id","test","vert
 $("#show").addEventListener("click",function(){j("/api/pub/account").then(function(x){$("#key").textContent=x.key;try{navigator.clipboard.writeText(x.key);$("#km").textContent="Copied."}catch(e){}})});
 $("#rot").addEventListener("click",function(){if(!confirm("Make a new key? The old key stops working immediately, so update your servers right away."))return;j("/api/pub/account",{method:"POST",body:JSON.stringify({action:"rotate"})}).then(function(x){$("#key").textContent=x.key;$("#km").textContent="New key active. Update your servers."})});
 $("#pw").addEventListener("submit",function(e){e.preventDefault();var f=e.target,m=f.querySelector(".msg");j("/api/auth/password",{method:"POST",body:JSON.stringify({current:f.c.value,password:f.n.value})}).then(function(){m.className="msg ok";m.textContent="Password changed.";f.reset()}).catch(function(x){m.className="msg err";m.textContent=x.message})});
-$("#out").addEventListener("click",function(){fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"}).then(function(){location.href="/app/"})});
+$("#out").addEventListener("click",function(){fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(){location.href="/app/"})});
 function load(){return j("/api/pub/me").then(draw)}
 j("/api/auth/me").then(function(x){if(!x.user||x.user.role!=="publisher"){location.href="/app/";return}$("#who").textContent=x.user.email;load();setInterval(function(){if(!document.hidden)load().catch(function(){})},60000)}).catch(function(){location.href="/app/"});
 })();
