@@ -11,7 +11,7 @@
  */
 import { roofFields, parseXml, BEST_TIME } from "./sbb.js";
 
-const T = 12000;
+const T = 12000, PING_T = 6000;   // a publisher waits on our ping answer, so buyer pings get 6 s; posts get 12 s
 async function jfetch(url, opt) {
   const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(T) });
   const raw = await r.text(); let j = null; try { j = JSON.parse(raw); } catch {}
@@ -33,7 +33,7 @@ const loanbright = {
       Landing_Page: String(l.landing_page || "").slice(0, 100), ...roofFields(l.material, l.project) };
   },
   async send(e, body) {
-    const r = await fetch(this.live(e) ? LB_URL.live : LB_URL.test, { method: "POST", signal: AbortSignal.timeout(T),
+    const r = await fetch(this.live(e) ? LB_URL.live : LB_URL.test, { method: "POST", signal: AbortSignal.timeout(body.Mode === "ping" ? PING_T : T),
       headers: { Authorization: "Basic " + btoa(`${e.SBB_USER}:${e.SBB_PASS}`), "Content-Type": "application/json", Accept: "application/xml, */*" }, body: JSON.stringify({ Request: body }) });
     const raw = await r.text(); return { ...parseXml(raw), raw: raw.trim().slice(0, 2000), req: body };
   },

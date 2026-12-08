@@ -2,7 +2,7 @@ import { mapFields } from "../../_lib/rules.js";
 import { verifyCert } from "../../_lib/trustedform.js";
 import { alert } from "../../_lib/alerts.js";
 /** POST /api/pub/post — publisher sends the full lead for an accepted ping; we sell it to the best buyer and answer accepted/rejected. */
-import { J, S, body, auth, safeReason } from "../../_lib/pubs.js";
+import { J, S, body, auth, safeReason, payoutFor } from "../../_lib/pubs.js";
 import { postBest, envWith, pubRoute } from "../../_lib/buyers.js";
 import { logLead, phoneHash, emailHash, suppressed } from "../../_lib/leadlog.js";
 import { quality } from "../../_lib/guard.js";
@@ -48,7 +48,15 @@ export async function onRequestPost({ request, env }) {
   const offers = pingAttempts.filter((a) => a.stage === "ping" && a.ok).sort((x, y) => y.price - x.price);
   const env2 = envWith(env, (await pubRoute(env, { ...pub, mode: pp.test ? "test" : "live" })).modes);   // a test/uat ping is never posted to a live buyer
   const sale = await postBest(env2, lead, offers, [tfAttempt]);
-  if (sale.sold) { await finish(sale, pp.payout, ""); return J({ status: "accepted", payout: pp.payout, currency: "USD", lead_id: lead.lead_id, test: !!pp.test }); }
+  if (sale.sold) {
+    // Price guard: the buyer's ping bid is a commitment, but if a buyer ever accepts at a lower price (or a fallback buyer takes it), the publisher's
+    // payout is capped to their share of what we actually receive, so we never pay out more than we earn. Normally payout = what we promised at ping.
+    const sold = +sale.price || 0, payout = sold > 0 && sold < pp.top ? Math.min(pp.payout, payoutFor(pub, sold)) : pp.payout;
+    if (payout !== pp.payout) sale.attempts.push({ buyer: "rules", name: "Price guard", stage: "post", status: "adjusted", price: sold, error: `buyer accepted at $${sold} (ping bid $${pp.top}); payout $${pp.payout} -> $${payout}` });
+    await finish(sale, payout, "");
+    await db.prepare("UPDATE pubpings SET payout=?2 WHERE id=?1").bind(pid, payout).run();
+    return J({ status: "accepted", payout, currency: "USD", lead_id: lead.lead_id, test: !!pp.test });
+  }
   const why = sale.attempts.map((a) => a.error).filter(Boolean)[0] || "rejected by buyer";
   await finish(sale, 0, why);
   return J({ status: "rejected", reason: safeReason(why, "post") + (pp.test ? " (test)" : "") });

@@ -85,6 +85,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <p><b>Post answers</b></p>
 <pre>{ "status": "accepted", "payout": 26.25, "currency": "USD", "lead_id": "4bb05f0f-...", "test": true }
 { "status": "rejected", "reason": "duplicate phone in last 30 days" }</pre></section>
+<section><h2>Pricing, speed and timing</h2>
+<ul><li><b>Dynamic pricing.</b> Every ping is priced live for that exact lead (category, ZIP, project). The <code>payout</code> in our ping answer is your price for that lead; it can differ from lead to lead.</li>
+<li><b>Our answer is a commitment.</b> An accepted ping means we will buy the lead at that payout if the full lead passes the post checks.</li>
+<li><b>Speed.</b> We usually answer a ping in about one second and never wait more than about 6 seconds. Set your ping timeout to at least 8 seconds.</li>
+<li><b>Post immediately.</b> Post as soon as you accept our bid. The bid is held for 2 minutes; after that the ping expires and you need to ping again.</li>
+<li><b>A post can still be refused after an accepted ping</b>, as in any ping/post system: the ping carries no name or phone, so some checks can only run on the post (duplicate lead, invalid contact details, TrustedForm mismatch). You are paid only for accepted posts. Sending <code>phone_hash</code> on the ping lets us catch our own duplicates before you post.</li></ul></section>
 <section><h2>Full example: one test lead, start to finish</h2>
 <p>This is a real run against your test account (key shortened, test contact details). Your system needs exactly these three calls. In test mode every answer carries <code>"test": true</code> and nothing is sold or paid.</p>
 <p><b>1. Pre-ping</b> (free, optional): is this ZIP and category open for you?</p>
@@ -105,7 +111,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 
 200 OK
 {"status":"accepted","ping_id":"P-32fd4a4ff712415ea51f","payout":29.25,"currency":"USD","expires_in":120,"test":true}</pre>
-<p><b>3. Post</b>: within 2 minutes, the full lead with the <code>ping_id</code>. The phone and email must be the ones typed on the form that made the TrustedForm certificate.</p>
+<p><b>3. Post</b>: right away (normally within a second or two of our ping answer), the full lead with the <code>ping_id</code>. The phone and email must be the ones typed on the form that made the TrustedForm certificate.</p>
 <pre>curl -X POST https://api.homeproradar.com/v1/post \
   -H "Authorization: Bearer rx_YOUR_KEY" -H "Content-Type: application/json" \
   -d '{"ping_id":"P-32fd4a4ff712415ea51f","first_name":"Jane","last_name":"Smith",

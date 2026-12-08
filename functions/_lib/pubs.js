@@ -52,5 +52,6 @@ export function safeReason(reason, stage) {
   const r = String(reason || "").trim();
   if (/^TrustedForm/i.test(r)) return TF_INTERNAL.test(r) ? "lead could not be verified right now, please retry later" : TF_OK.test(r) ? r : "TrustedForm: consumer details do not match the certificate";
   if (r && OURS.test(r)) return r;
+  if (/duplicate/i.test(r)) return "duplicate lead (already submitted recently)";   // buyer-side duplicate: useful to the publisher, names nobody
   return stage === "post" ? "rejected by buyer" : "no buyer for this lead";
 }
