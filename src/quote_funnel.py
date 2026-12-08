@@ -139,11 +139,11 @@ def write(out, c, check):
               f'<p>Rather talk now? <a class="qf-btn" href="tel:{c["tel"]}" data-call="thanks">{PHONE} Call {c["phone"]}</a></p>{ttb}</div></section></main>'
               '<script>(function(){if(new URLSearchParams(location.search).get("m")==="0"){document.querySelectorAll("[data-matched]").forEach(function(e){e.hidden=true});document.querySelectorAll("[data-unmatched]").forEach(function(e){e.hidden=false})}})();</script>'
               + foot + '</body></html>')
-    plist = "".join(f"<li>{esc(p)}</li>" for p in c["partners"])
+    plist = "".join(f"<li>{esc(p)}</li>" for p in c["partners"] if p != c["brand"])   # buyer companies are never named on our sites
     partners = (head(f"Marketing Partners | {c['brand']}", "Companies that may contact you about your request.", "noindex, follow") + '<body class="lp">' + top +
                 f'<main><section class="lp-sec"><div class="lp-wrap lp-doc"><h1>Marketing Partners</h1><p>When you submit a request on {c["url"].split("//")[1]} and agree to be contacted, '
-                f'{c["brand"]} may share your request with the following companies and the {c["trade"]} companies they work with, so they can contact you about your project:</p>'
-                f'<ul>{plist}</ul><p>You can ask any of them to stop contacting you at any time. To stop contact from us, see our <a href="/privacy/">Privacy Policy</a> or email <a href="mailto:{c["email"]}">{c["email"]}</a>.</p>'
+                f'{c["brand"]} may share your request with its marketing partners: home improvement companies and services that connect homeowners with local {c["trade"]} companies, and the {c["trade"]} companies they work with, so they can contact you about your project.</p>'
+                + (f'<ul>{plist}</ul>' if plist else '') + f'<p>You can ask any of them to stop contacting you at any time. To stop contact from us, see our <a href="/privacy/">Privacy Policy</a> or email <a href="mailto:{c["email"]}">{c["email"]}</a>.</p>'
                 '</div></section></main>' + foot + '</body></html>')
     import shutil
     old = os.path.join(out, "get-matched")

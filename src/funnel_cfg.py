@@ -3,7 +3,7 @@ import os
 from content import P, img, PHONE, TEL, EMAIL, URL, BRAND, TT_BASE
 MODE = "leads"   # Nov 27 2026: real lead form on every page (Thumbtack stays lower on pages + on the thank-you page when no buyer covers the ZIP).
 # "thumbtack": form ends on our Thumbtack page, no contact details collected.  "leads": full form + consent + ping/post.
-PARTNERS = ["SBBNet, Inc. (LoanBright)", "Connatria", "Alpine Digital Group, Inc."]   # e.g. ["Buyer Company LLC"] — exact legal names your buyer gives you. Required before running ads.
+PARTNERS = []   # policy (Dec 2026): never list buyer companies on our sites   # e.g. ["Buyer Company LLC"] — exact legal names your buyer gives you. Required before running ads.
 def pic(k, w=420, h=290): return img(P[k][0], w, h)
 def cfg(v, disclaimer):
     c = _cfg(v, disclaimer)
@@ -32,7 +32,7 @@ def _cfg(v, disclaimer):
              ("Compare and choose", "Talk to the companies, compare what each one offers, and pick the one you like.")],
         gallery_h="Roofing work our network handles", gallery=[(pic("tearoff"), "Full roof replacement"), (pic("metal"), "Metal roofs"), (pic("flat"), "Flat roofs"), (pic("hail2"), "Storm and hail repairs")],
         faqs=[("Is there a charge to use RingaRoofer?", "No. RingaRoofer doesn't charge homeowners. Roofing companies in our network pay us for introductions."),
-              ("Who will contact me?", "A few local roofing companies, or the partners listed on our <a href='/partners/'>Marketing Partners</a> page, may call, text or email you about your project."),
+              ("Who will contact me?", "A few local roofing companies, or the marketing partners described on our <a href='/partners/'>Marketing Partners</a> page, may call, text or email you about your project."),
               ("Do I have to hire anyone?", "No. You're never obligated to hire a company you talk to."),
               ("Can I call instead?", f"Yes. Call <a href='tel:{TEL}'>{PHONE}</a> to talk to a roofing company now.")])
 
