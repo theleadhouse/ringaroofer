@@ -60,7 +60,7 @@ export async function onRequestPost({ request, env }) {
     return J({ ok: true, id, key, ...(await state(env)) });
   } else if (d.action === "pub_update") {
     const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
-    const mode = ["paused", "test", "uat", "live"].includes(d.mode) ? d.mode : p.mode;
+    const mode = ["paused", "test", "live"].includes(d.mode) ? d.mode : p.mode;
     const int = (v, cur) => (v != null && v !== "" ? Math.max(0, parseInt(v, 10) || 0) : cur);
     await db.prepare("UPDATE publishers SET mode=?2, share=?3, fixed=?4, daily_cap=?5, verticals=?6, rpm=?7, hourly_cap=?8, paused_reason=?9 WHERE id=?1").bind(p.id, mode,
       d.share != null ? Math.min(0.95, Math.max(0.05, parseFloat(d.share) || p.share)) : p.share, d.fixed != null ? Math.max(0, parseFloat(d.fixed) || 0) : p.fixed,

@@ -136,9 +136,66 @@ const demo = {
   },
 };
 
+
+// ------------------------------------------------------------------ Test buyer (mirror) — answers a TEST publisher with a real buyer's rules, never contacts that buyer
+// For a test publisher mapped to e.g. loanbright, "Test buyer · LoanBright rules" builds the exact ping and post LoanBright would receive,
+// checks every field against LoanBright's spec, and accepts only if all checks pass. Prices are simulated. Nothing leaves our system.
+const okIP = (v) => /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{3,45}$/i.test(String(v || ""));
+const RULES = {
+  loanbright: {
+    ping: (r) => [
+      ["Property_Zip", /^\d{5}$/.test(r.Property_Zip || ""), "5-digit ZIP"],
+      ["Property_City", !!r.Property_City, "city (we fill it from the ZIP)"],
+      ["Property_State", /^[A-Z]{2}$/.test(r.Property_State || ""), "2-letter state"],
+      ["Property_Owner", r.Property_Owner === "Yes", "homeowner"],
+      ["Roof_Material", ["Asphalt Shingles", "Metal", "Clay Tile", "Cement Tile", "Slate", "Wood Shake", "Other or Unknown"].includes(r.Roof_Material), "allowed material"],
+      ["Roof_Task", /( - (Repair|Install or Replace)|Install or Replace|Repair)$/.test(r.Roof_Task || ""), "allowed roof task"],
+      ["IP_Address", okIP(r.IP_Address), "consumer IP"],
+      ["Landing_Page", /^https?:\/\//.test(r.Landing_Page || ""), "landing page URL"],
+      ["Active_Prospect_URL", /^https:\/\/cert\.trustedform\.com\/[a-f0-9]{20,}/i.test(r.Active_Prospect_URL || ""), "TrustedForm certificate"],
+    ],
+    post: (r) => [
+      ["First_Name", /^[A-Za-z][A-Za-z' .-]{0,59}$/.test(r.First_Name || ""), "first name, letters only"],
+      ["Last_Name", /^[A-Za-z][A-Za-z' .-]{0,59}$/.test(r.Last_Name || ""), "last name, letters only"],
+      ["Primary_Phone", /^[2-9]\d{2}[2-9]\d{6}$/.test(r.Primary_Phone || ""), "10-digit US phone"],
+      ["Email", /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(r.Email || ""), "valid email"],
+      ["Property_Address", /\d/.test(r.Property_Address || "") && (r.Property_Address || "").length >= 5, "street address with number"],
+      ["Tcpa_Language", (r.Tcpa_Language || "").length >= 30, "consent text sent"],
+      ["Tcpa_Language names HomeProRadar", /homeproradar/i.test(r.Tcpa_Language || ""), "consent names HomeProRadar"],
+      ["Active_Prospect_URL", /^https:\/\/cert\.trustedform\.com\/[a-f0-9]{20,}/i.test(r.Active_Prospect_URL || ""), "TrustedForm certificate"],
+    ],
+  },
+};
+const PRICE = { roofing: 38, windows: 30 };
+function mirrorOf(real) {
+  const rules = RULES[real.id];
+  const run = (list) => { const checks = list.map(([field, ok, need]) => ({ field, ok: !!ok, need })); return { checks, bad: checks.filter((c) => !c.ok) }; };
+  const testEnv = (e) => ({ ...e, [FLAG[real.id]]: "0" });   // build the body exactly as in test (SRC "Test"), never live
+  return {
+    id: "test:" + real.id, name: `Test buyer · ${real.name} rules`, verticals: real.verticals, internal: true, mirrorOf: real.id,
+    configured: () => true, live: () => false,
+    eligible: (l, e) => real.eligible(l, e),
+    async ping(e, l) {
+      const E = testEnv(e), req = real.base ? { ...real.base(E, l), Mode: "ping", Active_Prospect_URL: l.xxTrustedFormCertUrl || "" } : (demo.pingBody(l));
+      const { checks, bad } = rules ? run(rules.ping(req)) : { checks: [], bad: [] };
+      if (bad.length) return { ok: false, price: 0, status: "rejected", error: "Failed " + real.name + " checks: " + bad.map((c) => c.field).join(", "), checks, req, raw: JSON.stringify({ status: "rejected", failed: bad.map((c) => c.field) }) };
+      const price = Math.round(((PRICE[l.vertical] || 25) + (parseInt(String(l.zip).slice(-2), 10) % 7)) * 100) / 100, token = "TEST-" + crypto.randomUUID().slice(0, 8);
+      return { ok: true, price, token, status: "success", error: "", simulated: true, checks, req, raw: JSON.stringify({ status: "match", id: token, price, simulated: true }) };
+    },
+    async post(e, l, p) {
+      const E = testEnv(e);
+      const req = real.base ? { ...real.base(E, l), Mode: "post", Lead_ID: p.token, First_Name: l.first_name, Last_Name: l.last_name, Email: l.email, Primary_Phone: l.phone,
+        Property_Address: l.address || "", Active_Prospect_URL: l.xxTrustedFormCertUrl || "", Tcpa_Language: String(l.consent_text || "").replace(/\s+/g, " ").slice(0, 255) } : {};
+      const { checks, bad } = rules ? run(rules.post(req)) : { checks: [], bad: [] };
+      if (bad.length || /reject/i.test(l.email || "")) return { ok: false, price: 0, status: "rejected", error: bad.length ? "Failed " + real.name + " checks: " + bad.map((c) => c.field).join(", ") : "Rejected on purpose (email contains 'reject')", checks, req, raw: JSON.stringify({ status: "rejected" }) };
+      return { ok: true, price: p.price, status: "success", error: "", simulated: true, checks, req, raw: JSON.stringify({ status: "accepted", price: p.price, simulated: true }) };
+    },
+  };
+}
+
 export const BUYERS = [loanbright, connatria, alpine];
 export const ALL_BUYERS = [loanbright, connatria, alpine, demo];
-export const byId = (id) => ALL_BUYERS.find((b) => b.id === id);
+export const byId = (id) => ALL_BUYERS.find((b) => b.id === id) || (/^test:/.test(id || "") && BUYERS.find((b) => "test:" + b.id === id) ? mirrorOf(BUYERS.find((b) => "test:" + b.id === id)) : undefined);
 const FLAG = { loanbright: "SBB_LIVE", connatria: "CONNATRIA_LIVE", alpine: "ALPINE_LIVE" };
 
 /** Can this buyer be switched to live? ("" = yes, otherwise the reason) */
@@ -168,6 +225,13 @@ export function envWith(env, modes) {
 /** Which buyers get this lead. opts: { only, modes, testOnly (test publisher), demo (include Demo Buyer) } */
 export function pick(env, lead, opts, attempts) {
   const modes = opts.modes || {};
+  if (opts.mirror && opts.mirror.length) {   // test publisher mapped to buyers: their test buyers (real rules, nothing sent)
+    const out = [];
+    for (const id of opts.mirror) { const real = BUYERS.find((b) => b.id === id); if (!real) continue; const m = mirrorOf(real);
+      if (!real.verticals.includes(lead.vertical)) { attempts.push({ buyer: m.id, name: m.name, live: 0, stage: "skip", status: "skipped", price: 0, error: `${real.name} does not buy ${lead.vertical}` }); continue; }
+      const why = m.eligible(lead, env); if (why) attempts.push({ buyer: m.id, name: m.name, live: 0, stage: "skip", status: "skipped", price: 0, error: why }); else out.push(m); }
+    return out;
+  }
   let list = opts.only === "demo" ? [] : BUYERS.filter((b) => (!opts.only || b.id === opts.only) && b.configured(env) && b.verticals.includes(lead.vertical));
   list = list.filter((b) => {
     const m = modes[b.id] || "test";
@@ -184,11 +248,13 @@ export function pick(env, lead, opts, attempts) {
 }
 
 /** How a publisher's traffic is routed, by its mode:
- *  test = Demo Buyer only · uat = its mapped buyers' TEST systems (e.g. LoanBright UAT, SRC "Test"; nothing is sold) · live = its mapped live buyers. */
+ *  test  = mapped to buyers → their Test buyers (same rules, nothing sent, prices simulated); not mapped → Demo Buyer
+ *  live  = the mapped live buyers only (blank map = every live buyer for the category) */
+export function pubAllow(pub) { return String(pub.buyers || "").split(",").map((s) => s.trim()).filter(Boolean); }
 export async function pubRoute(env, pub) {
-  const modes = await loadModes(env), allow = String(pub.buyers || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const modes = await loadModes(env), allow = pubAllow(pub);
   if (pub.mode === "live") return { modes, opts: { liveOnly: true, allow, modes } };
-  if (pub.mode === "uat") { for (const b of BUYERS) if (modes[b.id] !== "paused") modes[b.id] = "test"; return { modes, opts: { allow, modes } }; }
+  if (allow.length) return { modes, opts: { mirror: allow, modes } };
   return { modes, opts: { only: "demo", testOnly: true, demo: true, modes } };
 }
 
