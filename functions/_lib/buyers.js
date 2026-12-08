@@ -167,6 +167,11 @@ const RULES = {
   },
 };
 const PRICE = { roofing: 38, windows: 30 };
+// Publisher-facing names for failed checks: always OUR field names, never a buyer's own schema
+const OUR_NAME = { Property_Zip: "zip", Property_City: "zip (city)", Property_State: "zip (state)", Property_Owner: "homeowner", Roof_Material: "roof_material", Roof_Task: "project",
+  IP_Address: "ip_address", Landing_Page: "landing_page_url", Active_Prospect_URL: "trustedform_cert_url", First_Name: "first_name", Last_Name: "last_name", Primary_Phone: "phone",
+  Email: "email", Property_Address: "address", Tcpa_Language: "tcpa_consent_text", "Tcpa_Language names HomeProRadar": "tcpa_consent_text must name HomeProRadar" };
+const ours = (bad) => [...new Set(bad.map((c) => OUR_NAME[c.field] || "lead data"))].join(", ");
 function mirrorOf(real) {
   const rules = RULES[real.id];
   const run = (list) => { const checks = list.map(([field, ok, need]) => ({ field, ok: !!ok, need })); return { checks, bad: checks.filter((c) => !c.ok) }; };
@@ -178,7 +183,7 @@ function mirrorOf(real) {
     async ping(e, l) {
       const E = testEnv(e), req = real.base ? { ...real.base(E, l), Mode: "ping", Active_Prospect_URL: l.xxTrustedFormCertUrl || "" } : (demo.pingBody(l));
       const { checks, bad } = rules ? run(rules.ping(req)) : { checks: [], bad: [] };
-      if (bad.length) return { ok: false, price: 0, status: "rejected", error: "Failed buyer checks: " + bad.map((c) => c.field).join(", "), checks, req, raw: JSON.stringify({ status: "rejected", failed: bad.map((c) => c.field) }) };
+      if (bad.length) return { ok: false, price: 0, status: "rejected", error: "Failed buyer checks: " + ours(bad), checks, req, raw: JSON.stringify({ status: "rejected", failed: bad.map((c) => c.field) }) };
       const price = Math.round(((PRICE[l.vertical] || 25) + (parseInt(String(l.zip).slice(-2), 10) % 7)) * 100) / 100, token = "TEST-" + crypto.randomUUID().slice(0, 8);
       return { ok: true, price, token, status: "success", error: "", simulated: true, checks, req, raw: JSON.stringify({ status: "match", id: token, price, simulated: true }) };
     },
@@ -187,7 +192,7 @@ function mirrorOf(real) {
       const req = real.base ? { ...real.base(E, l), Mode: "post", Lead_ID: p.token, First_Name: l.first_name, Last_Name: l.last_name, Email: l.email, Primary_Phone: l.phone,
         Property_Address: l.address || "", Active_Prospect_URL: l.xxTrustedFormCertUrl || "", Tcpa_Language: String(l.consent_text || "").replace(/\s+/g, " ").slice(0, 255) } : {};
       const { checks, bad } = rules ? run(rules.post(req)) : { checks: [], bad: [] };
-      if (bad.length || /reject/i.test(l.email || "")) return { ok: false, price: 0, status: "rejected", error: bad.length ? "Failed buyer checks: " + bad.map((c) => c.field).join(", ") : "Rejected on purpose (email contains 'reject')", checks, req, raw: JSON.stringify({ status: "rejected" }) };
+      if (bad.length || /reject/i.test(l.email || "")) return { ok: false, price: 0, status: "rejected", error: bad.length ? "Failed buyer checks: " + ours(bad) : "Rejected on purpose (email contains 'reject')", checks, req, raw: JSON.stringify({ status: "rejected" }) };
       return { ok: true, price: p.price, status: "success", error: "", simulated: true, checks, req, raw: JSON.stringify({ status: "accepted", price: p.price, simulated: true }) };
     },
   };

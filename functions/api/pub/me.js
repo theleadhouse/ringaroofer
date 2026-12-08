@@ -1,5 +1,5 @@
 /** GET /api/pub/me (also /v1/me) — a publisher's own account: limits, daily stats, recent leads and monthly statements. Used by the publisher portal. */
-import { J, auth } from "../../_lib/pubs.js";
+import { J, auth, safeReason } from "../../_lib/pubs.js";
 import { currentUser } from "../../_lib/session.js";
 export const onRequestOptions = () => new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET" } });
 const r2 = (n) => Math.round((n || 0) * 100) / 100;
@@ -23,10 +23,10 @@ async function build(db, pub) {
     SUM(CASE WHEN sold=1 AND test=0 AND returned=0 THEN payout ELSE 0 END) payout, SUM(CASE WHEN sold=1 AND test=1 THEN payout ELSE 0 END) test_payout, SUM(test) test_pings, SUM(returned) returned FROM pubpings WHERE pub_id=?1 AND ts>?2 GROUP BY day ORDER BY day DESC`, pub.id, since);
   const pre = await all(`SELECT date(ts/1000,'unixepoch') day, COUNT(*) n, SUM(ok) ok FROM prepings WHERE pub_id=?1 AND ts>?2 GROUP BY day`, pub.id, since);
   const P = Object.fromEntries(pre.map((r) => [r.day, r]));
-  const rows = await all(`SELECT id, ts, test, lead, top, payout, status, reason, sold, returned FROM pubpings WHERE pub_id=?1 ORDER BY ts DESC LIMIT 200`, pub.id);
+  const rows = await all(`SELECT id, ts, test, lead, top, payout, status, reason, sold, returned, lead_id FROM pubpings WHERE pub_id=?1 ORDER BY ts DESC LIMIT 200`, pub.id);
   const leads = rows.map((r) => { let l = {}; try { l = JSON.parse(r.lead || "{}"); } catch {}
     return { ts: r.ts, ping_id: r.id, test: !!r.test, vertical: l.vertical, zip: l.zip, state: l.state, project: l.project, sub_id: l.sub_id || "",
-      status: r.returned ? "returned" : r.status, payout: r2(r.sold && !r.test ? r.payout : 0), test_payout: r2(r.sold && r.test ? r.payout : 0), offered: r2(r.payout), reason: r.reason || "" }; });
+      status: r.returned ? "returned" : r.status, payout: r2(r.sold && !r.test ? r.payout : 0), test_payout: r2(r.sold && r.test ? r.payout : 0), offered: r2(r.payout), reason: r.reason ? safeReason(r.reason, r.lead_id ? "post" : "ping") : "" }; });
   const statements = (await all(`SELECT strftime('%Y-%m', ts/1000, 'unixepoch') month, SUM(sold) sold, SUM(returned) returned, SUM(CASE WHEN sold=1 THEN payout ELSE 0 END) payable
     FROM pubpings WHERE pub_id=?1 AND test=0 AND sold=1 GROUP BY month ORDER BY month DESC LIMIT 12`, pub.id)).map((s) => ({ ...s, payable: r2(s.payable) }));
   const t = days.reduce((a, d) => { for (const k of ["pings", "bids", "posts", "sold", "payout", "test_payout", "test_pings", "returned"]) a[k] = (a[k] || 0) + (d[k] || 0); return a; }, {});

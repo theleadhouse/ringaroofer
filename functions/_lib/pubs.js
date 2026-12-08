@@ -42,3 +42,15 @@ export function payoutFor(pub, top) {
   if (pub.fixed > 0) return top >= pub.fixed ? Math.round(pub.fixed * 100) / 100 : 0;
   return Math.round(top * (pub.share || 0.7) * 100) / 100;
 }
+
+/** Publishers only ever deal with The Lead House / HomeProRadar as the buyer. Every reason a publisher sees passes through here:
+ *  our own validation reasons are shown as they are; anything that came from a buyer (names, buyer error text, buyer status) becomes generic. */
+const OURS = /^(send JSON|vertical must|zip must|homeowner must|project must|trustedform_cert_url is required|tcpa_consent_text is required|landing_page_url is required|ip_address is required|not approved for|unknown zip|state [A-Z]{2} is not open|outside your accepted|lead is \d+ minutes old|lead_created_at is|sub_id .{0,60} is blocked|consumer opted out|duplicate phone in last 30 days|rate limit|hourly cap reached|daily cap reached|publisher paused|unknown ping_id|ping already \w+|ping expired|first_name and last_name are required|phone must be|email is invalid|address \(street address|Failed buyer checks: [\w ,()]+$|below your (fixed payout|minimum price)|no buyer for this lead|rejected by buyer|missing API key|invalid API key)/i;
+const TF_OK = /^TrustedForm(: certificate not found or expired| certificate URL is not a real certificate ID|: consumer details do not match the certificate|: [^.]{0,120})$/i;
+const TF_INTERNAL = /API key|plan does not|error \d{3}|did not answer/i;
+export function safeReason(reason, stage) {
+  const r = String(reason || "").trim();
+  if (/^TrustedForm/i.test(r)) return TF_INTERNAL.test(r) ? "lead could not be verified right now, please retry later" : TF_OK.test(r) ? r : "TrustedForm: consumer details do not match the certificate";
+  if (r && OURS.test(r)) return r;
+  return stage === "post" ? "rejected by buyer" : "no buyer for this lead";
+}

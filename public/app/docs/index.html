@@ -119,7 +119,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 New ping, same phone, then post    {"status":"rejected","reason":"duplicate phone in last 30 days"}
 Post with no street number         {"status":"rejected","reason":"address (street address of the job) is required for roofing"}
 Certificate not real / expired     {"status":"rejected","reason":"TrustedForm: certificate not found or expired (test)"}
-Consent missing HomeProRadar       {"status":"rejected","reason":"Failed buyer checks: Tcpa_Language names HomeProRadar (test)"}</pre></section>
+Consent missing HomeProRadar       {"status":"rejected","reason":"Failed buyer checks: tcpa_consent_text must name HomeProRadar (test)"}</pre></section>
 <section><h2>Every answer you can get</h2>
 <p>Business results always come back as <b>HTTP 200</b> with <code>status</code> = <code>accepted</code> or <code>rejected</code> and a plain <code>reason</code>. Only these use other HTTP codes:</p>
 <table><tr><th>HTTP</th><th>When</th><th>What to do</th></tr>

@@ -2,7 +2,7 @@ import { mapFields } from "../../_lib/rules.js";
 import { verifyCert } from "../../_lib/trustedform.js";
 import { alert } from "../../_lib/alerts.js";
 /** POST /api/pub/post — publisher sends the full lead for an accepted ping; we sell it to the best buyer and answer accepted/rejected. */
-import { J, S, body, auth } from "../../_lib/pubs.js";
+import { J, S, body, auth, safeReason } from "../../_lib/pubs.js";
 import { postBest, envWith, pubRoute } from "../../_lib/buyers.js";
 import { logLead, phoneHash, emailHash, suppressed } from "../../_lib/leadlog.js";
 import { quality } from "../../_lib/guard.js";
@@ -43,7 +43,7 @@ export async function onRequestPost({ request, env }) {
   if (tf.ran && !tf.ok) {
     await finish({ sold: false, attempts: [tfAttempt] }, 0, tf.note);
     if (tf.error) await alert(env, "tf-error", "TrustedForm check failing", `${tf.note}. Publisher posts are being refused until this is fixed.`, 60);
-    return J({ status: "rejected", reason: tf.note + (pp.test ? " (test)" : "") });
+    return J({ status: "rejected", reason: safeReason(tf.note, "post") + (pp.test ? " (test)" : "") });
   }
   const offers = pingAttempts.filter((a) => a.stage === "ping" && a.ok).sort((x, y) => y.price - x.price);
   const env2 = envWith(env, (await pubRoute(env, { ...pub, mode: pp.test ? "test" : "live" })).modes);   // a test/uat ping is never posted to a live buyer
@@ -51,5 +51,5 @@ export async function onRequestPost({ request, env }) {
   if (sale.sold) { await finish(sale, pp.payout, ""); return J({ status: "accepted", payout: pp.payout, currency: "USD", lead_id: lead.lead_id, test: !!pp.test }); }
   const why = sale.attempts.map((a) => a.error).filter(Boolean)[0] || "rejected by buyer";
   await finish(sale, 0, why);
-  return J({ status: "rejected", reason: pp.test ? `${why} (test)` : why });
+  return J({ status: "rejected", reason: safeReason(why, "post") + (pp.test ? " (test)" : "") });
 }
