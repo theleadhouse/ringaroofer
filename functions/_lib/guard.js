@@ -1,3 +1,4 @@
+import { etStart, etDay } from "./range.js";
 /**
  * Volume guard for publisher traffic — the cheap checks that run BEFORE any buyer is contacted.
  *   rate()      requests per minute per key (pre-pings + pings), hourly + daily sold caps
@@ -18,13 +19,13 @@ export async function rate(db, pub) {
     if (r && r.n >= rpm) return { reason: `rate limit: max ${rpm} requests per minute`, retry_after: 60, code: 429 };
   }
   if (pub.hourly_cap > 0) {
-    const r = await db.prepare("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1").bind(pub.id, now - HOUR).first();
+    const r = await db.prepare("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1 AND test=?3").bind(pub.id, now - HOUR, pub.mode === "live" ? 0 : 1).first();   // caps count the current mode only, so testing never eats the live cap
     if (r && r.n >= pub.hourly_cap) return { reason: "hourly cap reached", retry_after: 600 };
   }
   if (pub.daily_cap > 0) {
-    const d0 = new Date(); d0.setUTCHours(0, 0, 0, 0);
-    const r = await db.prepare("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1").bind(pub.id, d0.getTime()).first();
-    if (r && r.n >= pub.daily_cap) return { reason: "daily cap reached", retry_after: Math.ceil((d0.getTime() + 86400000 - now) / 1000) };
+    const d0 = etStart(etDay(new Date(now))), d1 = d0 + 86400000;   // US Eastern business day (DST days are off by an hour at most)
+    const r = await db.prepare("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1 AND test=?3").bind(pub.id, d0, pub.mode === "live" ? 0 : 1).first();
+    if (r && r.n >= pub.daily_cap) return { reason: "daily cap reached", retry_after: Math.max(60, Math.ceil((d1 - now) / 1000)) };
   }
   return null;
 }

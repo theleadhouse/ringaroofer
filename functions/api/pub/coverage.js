@@ -1,3 +1,4 @@
+import { etStart, etDay } from "../../_lib/range.js";
 /** GET /api/pub/coverage (also /v1/coverage) — what you can send us right now, and how much of your limits is left. */
 import { J, auth } from "../../_lib/pubs.js";
 import { coverage } from "../../_lib/guard.js";
@@ -17,6 +18,6 @@ export async function onRequestGet({ request, env }) {
   const n = async (sql, ...b) => ((await db.prepare(sql).bind(...b).first()) || {}).n || 0;
   return J({ publisher: pub.name, mode: pub.mode, test, categories: cats, geography: "US lower 48 + AK/HI ZIPs; confirm per lead with /v1/preping",
     limits: { requests_per_minute: pub.rpm == null ? 60 : pub.rpm,
-      hourly_cap: pub.hourly_cap || 0, sold_last_hour: await n("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1", pub.id, now - 3600000),
-      daily_cap: pub.daily_cap || 0, sold_today_utc: await n("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1", pub.id, d0.getTime()) } });
+      hourly_cap: pub.hourly_cap || 0, sold_last_hour: await n("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1 AND test=?3", pub.id, now - 3600000, test ? 1 : 0),
+      daily_cap: pub.daily_cap || 0, day: "US Eastern", sold_today: await n("SELECT COUNT(*) n FROM pubpings WHERE pub_id=?1 AND ts>?2 AND sold=1 AND test=?3", pub.id, etStart(etDay()), test ? 1 : 0) } });
 }
