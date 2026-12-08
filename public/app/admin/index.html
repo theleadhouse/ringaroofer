@@ -553,9 +553,10 @@ document.addEventListener("change",function(e){var c=e.target.closest&&e.target.
 // ---------- per-publisher rules + protection ----------
 function rulesBlock(p){var r=p.rules||{},id=p.id;
   return '<details style="border:1px solid #E6EAF2;border-radius:12px;padding:10px 14px;margin:12px 0"'+(r.min_bid||r.states||r.hours||r.field_map?' open':'')+'><summary style="cursor:pointer"><b>Rules</b> <span class="small muted">'+[r.min_bid?"min bid "+money(r.min_bid):"",r.states?"states "+esc(r.states):"",r.hours?"hours "+esc(r.hours)+" ET":"",r.days?esc(r.days):"",r.max_age_min?"max age "+r.max_age_min+" min":"",r.field_map?"field mapping on":""].filter(Boolean).join(" \u00b7 ")+'</span></summary>'+
+   '<div class="note" style="margin:10px 0 0">\u2713 Duplicates are always blocked: the same phone number is bought <b>once per 30 days</b> (every publisher, every source). A repeat is refused as \u201cduplicate phone in last 30 days\u201d.</div>'+
    '<div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:10px">'+
    '<label>Minimum buyer bid ($)<input type="number" min="0" step="0.5" id="r-min-'+id+'" value="'+(r.min_bid||0)+'"><span class="small muted">don\u2019t buy their lead if our best bid is lower (0 = off)</span></label>'+
-   '<label>Max lead age (minutes)<input type="number" min="0" id="r-age-'+id+'" value="'+(r.max_age_min||0)+'"><span class="small muted">uses their lead_created_at (0 = off)</span></label>'+
+   '<label>Max lead age (minutes)<input type="number" min="0" id="r-age-'+id+'" value="'+(r.max_age_min||0)+'"><span class="small muted">how fresh the form fill must be when they send it, from their lead_created_at (0 = off). This is not the duplicate rule.</span></label>'+
    '<label>States allowed<input id="r-st-'+id+'" value="'+esc(r.states||"")+'" placeholder="blank = all \u00b7 e.g. TX,FL,GA"></label>'+
    '<label>Hours (US Eastern)<input id="r-hr-'+id+'" value="'+esc(r.hours||"")+'" placeholder="blank = 24 h \u00b7 e.g. 8-20"></label>'+
    '<label>Days<input id="r-dy-'+id+'" value="'+esc(r.days||"")+'" placeholder="blank = every day \u00b7 e.g. mon,tue,wed,thu,fri"></label>'+
