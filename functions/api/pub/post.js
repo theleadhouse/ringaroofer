@@ -1,3 +1,6 @@
+import { mapFields } from "../../_lib/rules.js";
+import { verifyCert } from "../../_lib/trustedform.js";
+import { alert } from "../../_lib/alerts.js";
 /** POST /api/pub/post — publisher sends the full lead for an accepted ping; we sell it to the best buyer and answer accepted/rejected. */
 import { J, S, body, auth } from "../../_lib/pubs.js";
 import { postBest, envWith, pubRoute } from "../../_lib/buyers.js";
@@ -5,8 +8,9 @@ import { logLead, phoneHash, emailHash, suppressed } from "../../_lib/leadlog.js
 import { quality } from "../../_lib/guard.js";
 export const onRequestOptions = () => new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "POST" } });
 export async function onRequestPost({ request, env }) {
-  const d = await body(request); if (!d) return J({ status: "error", reason: "send JSON" }, 400);
-  const { pub, err } = await auth(env, request, d); if (err) return err;
+  const d0 = await body(request); if (!d0) return J({ status: "error", reason: "send JSON" }, 400);
+  const { pub, err } = await auth(env, request, d0); if (err) return err;
+  const d = mapFields(pub, d0);
   const db = env.LEADS_DB, pid = S(d.ping_id, 40);
   const pp = pid && await db.prepare("SELECT * FROM pubpings WHERE id=?1 AND pub_id=?2").bind(pid, pub.id).first();
   if (!pp) return J({ status: "rejected", reason: "unknown ping_id" });
@@ -23,15 +27,27 @@ export async function onRequestPost({ request, env }) {
   if (d.trustedform_cert_url) lead.xxTrustedFormCertUrl = S(d.trustedform_cert_url, 300);
   const pingAttempts = JSON.parse(pp.offers || "[]");
   const finish = async (sale, payout, reason) => {
-    await logLead(env, lead, { ...sale, attempts: [...pingAttempts, ...(sale.attempts || []).filter((a) => a.stage === "post")], reason }, { test: !!pp.test, source: "publisher", publisher: pub.name, payout });
-    await db.prepare("UPDATE pubpings SET status=?2, sold=?3, lead_id=?4, reason=?5 WHERE id=?1").bind(pid, sale.sold ? "sold" : "rejected", sale.sold ? 1 : 0, lead.lead_id, reason || "").run();
-    try { await quality(db, pub); } catch (e) { console.log("quality", String(e)); }
+    const all = [...pingAttempts, ...(sale.attempts || []).filter((a) => a.stage === "post" || a.stage === "verify")];
+    await logLead(env, lead, { ...sale, attempts: all, reason }, { test: !!pp.test, source: "publisher", publisher: pub.name, payout });
+    // keep the ping log complete: ping answers + TrustedForm + post answers (no contact details are stored here)
+    const slim = all.map((a) => ({ buyer: a.buyer, name: a.name, live: a.live, stage: a.stage, status: a.status, price: a.price, ms: a.ms, error: a.error, simulated: a.simulated, checks: a.checks }));
+    await db.prepare("UPDATE pubpings SET status=?2, sold=?3, lead_id=?4, reason=?5, offers=?6 WHERE id=?1").bind(pid, sale.sold ? "sold" : "rejected", sale.sold ? 1 : 0, lead.lead_id, reason || "", JSON.stringify(slim)).run();
+    try { const why = await quality(db, pub); if (why) await alert(env, "autopause:" + pub.id, `${pub.name} was auto-paused`, `${pub.name}: ${why}. Open the Ping log to see the rejected posts, then switch them back on when fixed.`, 0); } catch (e) { console.log("quality", String(e)); }
   };
   if (await suppressed(db, await phoneHash(phone), await emailHash(email))) { await finish({ sold: false, attempts: [] }, 0, "consumer opted out"); return J({ status: "rejected", reason: "consumer opted out" }); }
   if (dup) { await finish({ sold: false, attempts: [] }, 0, "duplicate phone in last 30 days"); return J({ status: "rejected", reason: "duplicate phone in last 30 days" }); }
+  // TrustedForm: certificate must be real, made by this consumer (phone/email match), and gets stored in our account for 5 years
+  const tf = await verifyCert(env, { cert: lead.xxTrustedFormCertUrl, phone, email, reference: lead.lead_id, vendor: pub.name });
+  const tfAttempt = { buyer: "trustedform", name: "TrustedForm", stage: "verify", status: tf.ran ? (tf.ok ? "verified" : "failed") : "skipped", price: 0, error: tf.ok ? "" : tf.note,
+    checks: tf.ran ? [{ field: "certificate found", ok: tf.status === 200, need: "real, unexpired certificate" }, { field: "phone matches", ok: tf.phone_match === true, need: "phone typed on the form" }, { field: "email matches", ok: tf.email_match === true, need: "email typed on the form" }] : [] };
+  if (tf.ran && !tf.ok) {
+    await finish({ sold: false, attempts: [tfAttempt] }, 0, tf.note);
+    if (tf.error) await alert(env, "tf-error", "TrustedForm check failing", `${tf.note}. Publisher posts are being refused until this is fixed.`, 60);
+    return J({ status: "rejected", reason: tf.note + (pp.test ? " (test)" : "") });
+  }
   const offers = pingAttempts.filter((a) => a.stage === "ping" && a.ok).sort((x, y) => y.price - x.price);
   const env2 = envWith(env, (await pubRoute(env, { ...pub, mode: pp.test ? "test" : "live" })).modes);   // a test/uat ping is never posted to a live buyer
-  const sale = await postBest(env2, lead, offers, []);
+  const sale = await postBest(env2, lead, offers, [tfAttempt]);
   if (sale.sold) { await finish(sale, pp.payout, ""); return J({ status: "accepted", payout: pp.payout, currency: "USD", lead_id: lead.lead_id, test: !!pp.test }); }
   const why = sale.attempts.map((a) => a.error).filter(Boolean)[0] || "rejected by buyer";
   await finish(sale, 0, why);

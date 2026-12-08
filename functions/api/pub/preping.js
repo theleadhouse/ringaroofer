@@ -1,3 +1,4 @@
+import { gate } from "../../_lib/rules.js";
 /**
  * POST /api/pub/preping (also /v1/preping) — the free, instant yes/no before a ping.
  * Send only category + ZIP (+ project, + optional SHA-256 of the phone). No name, phone or email. No buyer is contacted.
@@ -24,6 +25,7 @@ export async function onRequestPost({ request, env }) {
   if (!/^\d{5}$/.test(zip)) return no("zip must be 5 digits");
   const project = PRJ[vertical][S(d.project, 20).toLowerCase() || "replace"]; if (!project) return no(`project must be one of: ${Object.keys(PRJ[vertical]).join(", ")}`);
   const pl = await zipPlace(zip); if (!pl) return no("unknown zip");
+  const g = gate(pub, pl.state); if (g) return no(g, { state: pl.state });
   const ph = /^[a-f0-9]{64}$/i.test(S(d.phone_hash, 64)) ? S(d.phone_hash, 64).toLowerCase() : "", eh = /^[a-f0-9]{64}$/i.test(S(d.email_hash, 64)) ? S(d.email_hash, 64).toLowerCase() : "";
   const dp = await dupe(db, ph, eh, test); if (dp) return no(dp, { state: pl.state });
   const cov = await coverage(env, { vertical, zip, project, city: pl.city, state: pl.state, homeowner: "yes" }, pub);

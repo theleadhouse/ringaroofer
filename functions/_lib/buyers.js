@@ -258,14 +258,40 @@ export async function pubRoute(env, pub) {
   return { modes, opts: { only: "demo", testOnly: true, demo: true, modes } };
 }
 
+/** Circuit breaker: a buyer that errors or times out 5 times in 10 minutes is skipped for 5 minutes (and an alert goes out). */
+const CB = { fails: 5, window: 10 * 60000, pause: 5 * 60000 };
+async function cbGet(env, id) { try { const r = await env.LEADS_DB.prepare("SELECT v FROM settings WHERE k=?1").bind("cb:" + id).first(); return r ? JSON.parse(r.v) : null; } catch { return null; } }
+async function cbSet(env, id, s) { try { await env.LEADS_DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES (?1, ?2)").bind("cb:" + id, JSON.stringify(s)).run(); } catch {} }
+async function cbRecord(env, b, failed) {
+  if (!env.LEADS_DB || b.internal) return;
+  const now = Date.now(), s = (await cbGet(env, b.id)) || { n: 0, first: now, open_until: 0 };
+  if (!failed) { if (s.n) await cbSet(env, b.id, { n: 0, first: now, open_until: 0 }); return; }
+  if (now - s.first > CB.window) { s.n = 0; s.first = now; }
+  s.n++;
+  if (s.n >= CB.fails && s.open_until < now) {
+    s.open_until = now + CB.pause; s.n = 0; s.first = now;
+    try { const { alert } = await import("./alerts.js"); await alert(env, "cb:" + b.id, `${b.name} is not answering`, `${b.name} failed or timed out ${CB.fails} times in 10 minutes. We are skipping it for 5 minutes, then trying again automatically.`, 30); } catch {}
+  }
+  await cbSet(env, b.id, s);
+}
+export async function circuitState(env) { const out = {}; for (const b of BUYERS) { const s = await cbGet(env, b.id); out[b.id] = s && s.open_until > Date.now() ? s.open_until : 0; } return out; }
+
 /** Step 1 for everyone: ping all chosen buyers at once. Returns offers sorted best first. */
 export async function pingAll(env0, lead, opts = {}) {
   const modes = opts.modes || await loadModes(env0), env = envWith(env0, modes), attempts = [];
-  const active = pick(env, lead, { ...opts, modes }, attempts);
+  let active = pick(env, lead, { ...opts, modes }, attempts);
+  if (env0.LEADS_DB) {
+    const keep = [];
+    for (const b of active) { const s = !b.internal && await cbGet(env0, b.id);
+      if (s && s.open_until > Date.now()) attempts.push({ buyer: b.id, name: b.name, live: b.live(env) ? 1 : 0, stage: "skip", status: "skipped", price: 0, error: "buyer skipped for a few minutes after repeated errors" });
+      else keep.push(b); }
+    active = keep;
+  }
   const pings = await Promise.all(active.map(async (b) => {
     const t0 = Date.now(); let r;
     try { r = await b.ping(env, lead); } catch (e) { r = { ok: false, price: 0, status: "error", error: String(e).slice(0, 200) }; }
-    const a = { buyer: b.id, name: b.name, live: b.live(env) ? 1 : 0, stage: "ping", ms: Date.now() - t0, ts: t0, ...r }; attempts.push(a); return a;
+    const a = { buyer: b.id, name: b.name, live: b.live(env) ? 1 : 0, stage: "ping", ms: Date.now() - t0, ts: t0, ...r }; attempts.push(a);
+    await cbRecord(env0, b, r.status === "error" || /timeout|abort|timed out|fetch failed/i.test(String(r.error || ""))); return a;
   }));
   const offers = pings.filter((a) => a.ok && a.price >= (parseFloat(env[`${a.buyer.toUpperCase()}_MIN_PRICE`] || "0") || 0)).sort((x, y) => y.price - x.price);
   for (const a of pings) if (a.ok && !offers.includes(a)) a.error = `bid ${a.price} below minimum`;

@@ -10,6 +10,11 @@ const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: 
 import { isAdmin, currentUser, audit } from "../../_lib/session.js";
 import { switchState, setSwitch } from "../../_lib/switches.js";
 import { checklist, evidence, STEPS } from "../../_lib/onboard.js";
+import { rulesOf, cleanRules } from "../../_lib/rules.js";
+import { tfReady } from "../../_lib/trustedform.js";
+import { circuitState } from "../../_lib/buyers.js";
+import { mailReady } from "../../_lib/session.js";
+import { alert } from "../../_lib/alerts.js";
 import { sha } from "../../_lib/leadlog.js";
 const authed = isAdmin;
 const newKey = () => "rx_" + crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
@@ -29,7 +34,8 @@ async function state(env) {
   return { switches: await switchState(env), access, buyers, quality_rule: Q, optouts: opt || {}, consent: cons || {}, encrypted: !!env.DATA_KEY,
     publishers: await Promise.all(pubs.map(async (p) => { const { key, onboard, ...rest } = p; let recon = null; try { recon = (JSON.parse(onboard || "{}").reconciled || {}).summary || null; } catch {}
       let today = null; try { today = await db.prepare("SELECT COUNT(*) pings, SUM(sold) sold, SUM(CASE WHEN sold=1 AND test=0 THEN payout ELSE 0 END) owed FROM pubpings WHERE pub_id=?1 AND ts>?2").bind(p.id, Date.now() - 86400000).first(); } catch {}
-      return { ...rest, key_hint: key.slice(0, 8) + "…" + key.slice(-4), stats: { ...(S[p.id] || {}), ...(QS[p.id] || {}) }, last24: today || {}, onboarding: await checklist(db, p), recon }; })) };
+      return { ...rest, rules: rulesOf(p), key_hint: key.slice(0, 8) + "…" + key.slice(-4), stats: { ...(S[p.id] || {}), ...(QS[p.id] || {}) }, last24: today || {}, onboarding: await checklist(db, p), recon }; })),
+    protection: { trustedform: tfReady(env), alerts_email: mailReady(env), alert_to: env.ALERT_EMAIL || "all admins", circuits: await circuitState(env) } };
 }
 export async function onRequestGet({ request, env }) {
   if (!(await authed(request, env))) return J({ error: "locked" }, 401);
@@ -78,6 +84,14 @@ export async function onRequestPost({ request, env }) {
       int(d.rpm, p.rpm == null ? 60 : p.rpm), int(d.hourly_cap, p.hourly_cap || 0), mode === "paused" ? (d.mode ? "paused on dashboard" : p.paused_reason) : null).run();
     if (d.buyers != null && !String(d.buyers).replace(/[^a-z]/gi, "") && mode === "live") return J({ error: "A LIVE publisher must keep at least one buyer. Pause it first." }, 400);
     if (d.buyers != null) await db.prepare("UPDATE publishers SET buyers=?2 WHERE id=?1").bind(p.id, String(d.buyers).toLowerCase().replace(/[^a-z,]/g, "")).run();
+  } else if (d.action === "pub_rules") {
+    const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
+    const r = cleanRules(d.rules || {}); await db.prepare("UPDATE publishers SET rules=?2 WHERE id=?1").bind(p.id, JSON.stringify(r)).run();
+    await audit(db, request, await currentUser(request, env), "publisher rules", `${p.name}: ${JSON.stringify(r).slice(0, 250)}`);
+  } else if (d.action === "alert_test") {
+    if (!mailReady(env)) return J({ error: "Email sending is not set up (RESEND_API_KEY / AUTH_FROM)." }, 400);
+    const sent = await alert(env, "test:" + Date.now(), "Test alert", "This is a test alert from the Radar console. Alerts come here when a publisher is auto-paused, a buyer stops answering, or TrustedForm checks fail, plus a daily summary after 8 AM ET.", 0);
+    return J({ ok: true, sent, ...(await state(env)) });
   } else if (d.action === "pub_check") {
     const p = await db.prepare("SELECT * FROM publishers WHERE id=?1").bind(d.id).first(); if (!p) return J({ error: "unknown publisher" }, 400);
     const st = STEPS.find((s) => s.id === d.item); if (!st || st.id === "mapped" || st.id === "portal") return J({ error: "that step is checked automatically" }, 400);

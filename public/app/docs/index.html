@@ -92,6 +92,9 @@ HTTP 200  { "status": "rejected", "reason": "daily cap reached", "retry_after": 
 <section><h2>Rules</h2><ul>
 <li>Only real consumers who requested contact on your page. No incentivized, co-registration or purchased lists.</li>
 <li>Every lead needs a valid TrustedForm certificate from the same session and the approved consent wording.</li>
+<li>On every post we check the certificate with TrustedForm: it must exist, not be expired, and the <b>phone and email you post must match what the consumer typed</b> on that form. Leads that fail are rejected with the reason.</li>
+<li>Send <code>lead_created_at</code> (ISO 8601, when the consumer submitted). Leads older than your agreed limit (default 15 minutes) are refused.</li>
+<li>Your account may have agreed states, hours (US Eastern) and a minimum price; pings outside them are refused with the reason, before any buyer is asked. Use <code>/v1/coverage</code> and <code>/v1/preping</code> to check first.</li>
 <li>Duplicate phone numbers within 30 days are rejected. Leads can be returned by buyers for invalid contact details; returned leads are deducted.</li>
 <li>Payment: monthly, for accepted leads net of returns, per your agreement.</li>
 <li>Consumers who opt out (any of our pages, <code>/v1/optout</code>, or told to you) must be honored within 10 business days. Send us opt-outs you receive: <code>POST /v1/optout {"phone": "..."}</code>.</li>
