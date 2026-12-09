@@ -5,7 +5,7 @@
  * paths: where the bid, the yes/no, the reason and the required call length sit in that buyer's answer (first match wins; a.b = nested, buyers.0.x = first item).
  */
 export const TAPS = {
-  "cs-hvac": { buyer: "CallScaler", trade: "hvac", paused: true,   // Ankush Dec 7: stop selling HQ4Ads HVAC to CallScaler for now
+  "cs-hvac": { buyer: "CallScaler", trade: "hvac", paused: false,   // Ankush Dec 10: CallScaler back on as an HVAC buyer (on/off button: console → Controls)
     target: "https://v3.callscaler.com/api/v1/rtb/ping/cdb6b7cf-9dc3-4633-baa7-c72933a758b7",
     paths: { bid: ["bid"], ok: ["accepted"], reason: ["reason"], detail: ["detail"], dur: ["min_duration_seconds"] } },
   // "soleo-hvac":    { buyer: "Soleo", trade: "hvac",    target: "https://…", paths: { … } },   // added once we have Soleo's ping URL
