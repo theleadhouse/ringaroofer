@@ -16,7 +16,8 @@ export const V = {
   plumbing: { endpoint: "check_for_available_plumbing_buyers", ts: "1127", sub: "cslrp", number: "+18338351569", zips: new Set([...PLUMBING_ZIPS, ...SOLEO_PLUMBING_ZIPS]), zipFilter: false,   // Dec 8: bid/learning lists in cs_focus_plumbing.js decide
     def: { MIN_BID: 50, MIN_PAYOUT: 57, MARGIN_PCT: 0.12, MARGIN: 6, LONG_SHARE: 0.70, MAX_BID: 1000 }, exclude: [] },   // Ankush, Dec 4 (evening): bid 88% of the buyer payout (keep 12%), keep at least $5-8; 70% when the buyer needs more than 90 s (CallScaler bills at 90 s); no ceiling
   // Pest: PestGuardCo, TrackDrive source 1130 "Oo&cslre pestguardco.com", number 855-424-9709, pest control offer. CallScaler pest minimum bid $35.
-  pest: { endpoint: "check_for_available_pest_buyers", ts: "1130", sub: "cslre", number: "+18554249709", zips: PEST_ZIPS, zipFilter: true, def: { MIN_BID: 35, MIN_PAYOUT: 40, MARGIN_PCT: 0.12, MARGIN: 5, LONG_SHARE: 0.70, MAX_BID: 1000 }, exclude: [] },
+  pest: { endpoint: "check_for_available_pest_buyers", ts: "1130", sub: "cslre", number: "+18554249709", zips: PEST_ZIPS, zipFilter: false,   // Dec 16 (Ankush): pest nationwide, every CallScaler pest ping priced by TrackDrive pest buyers
+            def: { MIN_BID: 35, MIN_PAYOUT: 40, MARGIN_PCT: 0.12, MARGIN: 5, LONG_SHARE: 0.70, MAX_BID: 1000 }, exclude: [] },
   // Water damage: MyLocalWaterDamagePros, TrackDrive source 1124 "Oo&cslrw mylocalwaterdamagepros.com", number 844-990-0433, Water Damage offer.
   water: { endpoint: "check_for_available_agents_on_water", ts: "1124", sub: "cslrw", number: "+18449900433", def: { MIN_BID: 75, MIN_PAYOUT: 86, MARGIN_PCT: 0.12, MARGIN: 8, LONG_SHARE: 0.70, MAX_BID: 1000 }, exclude: [] },
   roofing: { endpoint: "check_for_available_buyers_on_roofing", ts: "1146", sub: "cslrr", number: "+18882611486", zips: ROOFING_ZIPS, zipFilter: true, def: { MIN_BID: 75, MIN_PAYOUT: 85 } },   // CallScaler roofing floor is $75
