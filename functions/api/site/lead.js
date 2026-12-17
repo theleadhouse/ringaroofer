@@ -55,6 +55,8 @@ export async function onRequestPost({ request, env }) {
   if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(phone)) return J({ error: "Please enter a valid 10-digit US phone number." }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return J({ error: "Please enter a valid email address." }, 400);
   if (!/^\d{5}$/.test(zip)) return J({ error: "Please enter a valid 5-digit ZIP code." }, 400);
+  if (!/\d/.test(S(d.address, 120)) || S(d.address, 120).length < 5) return J({ error: "Please enter the street address with the house number." }, 400);
+  if (S(d.city, 60).length < 2) return J({ error: "Please enter the city." }, 400);
   if (d.homeowner !== "yes") return J({ error: "Please confirm you own the home, or call us instead." }, 400);
   if (d.consent !== "yes") return J({ error: "Please check the consent box so a local company can contact you." }, 400);
 
@@ -64,7 +66,7 @@ export async function onRequestPost({ request, env }) {
   const ip = request.headers.get("CF-Connecting-IP") || "", ua = S(request.headers.get("User-Agent"), 400);
   const vertical = site.verticals.split(",")[0], page = S(d.page_url, 400);
   const ping = {
-    vertical, zip, homeowner: true, project: S(d.problem, 30) || "repair",
+    vertical, zip, city: S(d.city, 60), homeowner: true, project: S(d.problem, 30) || "repair",
     trustedform_cert_url: S(d.xxTrustedFormCertUrl, 300), tcpa_consent_text: S(d.consent_text, 3000),
     landing_page_url: /^https?:\/\//.test(page) ? page : "https://" + host(o) + "/", ip_address: ip, user_agent: ua,
     sub_id: S(d.form_id || "form", 30) + (d.utm_campaign ? ":" + S(d.utm_campaign, 28) : ""), lead_created_at: new Date().toISOString(),
@@ -80,7 +82,7 @@ export async function onRequestPost({ request, env }) {
   if (p.status !== "accepted") {
     try {
       await logLead(env, { vertical, source_site: site.name + (site.preview ? " (preview)" : ""), lead_id: crypto.randomUUID(), ...contact, zip, project: ping.project, homeowner: "yes",
-        consent_text: ping.tcpa_consent_text, xxTrustedFormCertUrl: ping.trustedform_cert_url, landing_page: ping.landing_page_url, ip_address: ip, user_agent: ua,
+        city: ping.city, consent_text: ping.tcpa_consent_text, xxTrustedFormCertUrl: ping.trustedform_cert_url, landing_page: ping.landing_page_url, ip_address: ip, user_agent: ua,
         submitted_at: ping.lead_created_at, utm_source: S(d.utm_source, 200), utm_campaign: S(d.utm_campaign, 200), details: S(d.details, 1000) },
         { sold: false, attempts: [], reason: "not sold at ping: " + S(p.reason || p.status, 160) + " · follow up manually" },
         { test: pub.mode !== "live" ? 1 : 0, source: "own-site", publisher: pub.name });
