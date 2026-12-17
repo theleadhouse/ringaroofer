@@ -21,7 +21,11 @@ export async function auth(env, request, d) {
 const MAT = { asphalt: "Asphalt shingle", asphalt_shingle: "Asphalt shingle", shingle: "Asphalt shingle", metal: "Metal", tile: "Clay tile", clay_tile: "Clay tile", cement_tile: "Cement tile",
   flat: "Flat", wood_shake: "Wood shake", wood: "Wood shake", shake: "Wood shake", slate: "Slate", other: "Not sure", unknown: "Not sure" };
 const PRJ = { roofing: { replace: "Roof replacement", replacement: "Roof replacement", new: "New roof", repair: "Roof repair" },
-              windows: { replace: "Window replacement", replacement: "Window replacement", new: "Window replacement", repair: "Window repair" } };
+              windows: { replace: "Window replacement", replacement: "Window replacement", new: "Window replacement", repair: "Window repair" },
+              hvac: { no_heat: "No heat", heating_repair: "Heating repair", repair: "Heating repair", ac_repair: "AC repair", heat_pump: "Heat pump repair", boiler: "Boiler repair",
+                      replace: "System replacement", replacement: "System replacement", install: "New system", tune_up: "Tune-up", thermostat: "Thermostat" },
+              plumbing: { repair: "Plumbing repair", drain: "Drain cleaning", water_heater: "Water heater", leak: "Leak repair", sewer: "Sewer line", toilet: "Toilet repair", emergency: "Emergency plumbing" },
+              pest: { general: "General pest control", rodents: "Rodents", termites: "Termites", bed_bugs: "Bed bugs", roaches: "Cockroaches", ants: "Ants", wildlife: "Wildlife" } };
 /** Validate + normalize a ping. Returns { lead } or { reason }. */
 export function normPing(d) {
   const vertical = S(d.vertical, 20).toLowerCase() || "roofing";

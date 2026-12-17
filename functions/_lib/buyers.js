@@ -116,14 +116,14 @@ const alpine = {
 
 // ------------------------------------------------------------------ Demo Buyer — answers TEST publisher traffic only, never a real company
 const demo = {
-  id: "demo", name: "Demo Buyer", verticals: ["roofing", "windows", "bath", "siding"], internal: true,
+  id: "demo", name: "Demo Buyer", verticals: ["roofing", "windows", "bath", "siding", "hvac", "plumbing", "pest"], internal: true,
   configured: () => true, live: () => false, eligible: (l) => (/^000/.test(l.zip || "") ? "No coverage in this ZIP (demo)" : ""),
   // Logs the same full message a real buyer would get, so the Lead Desk shows exactly what would be sent. Nothing leaves our system.
   pingBody: (l) => ({ mode: "ping", vertical: l.vertical, project: l.project, material: l.material || "", timeframe: l.timeframe || "", homeowner: "yes",
     zip: l.zip, city: l.city, state: l.state, ip_address: l.ip_address || "", landing_page: l.landing_page || "", trustedform_cert_url: l.xxTrustedFormCertUrl || "",
     jornaya_leadid: l.universal_leadid || "", consent_text: String(l.consent_text || "").slice(0, 300), source: l.pub_id ? "publisher" : (l.source || "site"), sub_id: l.sub_id || l.utm_campaign || "" }),
   async ping(e, l) {
-    const base = { roofing: 38, windows: 30, bath: 28, siding: 55 }[l.vertical] || 25, req = this.pingBody(l);
+    const base = { roofing: 38, windows: 30, bath: 28, siding: 55, hvac: 32, plumbing: 26, pest: 22 }[l.vertical] || 25, req = this.pingBody(l);
     if (/^000/.test(l.zip || "")) return { ok: false, price: 0, status: "rejected", error: "No coverage in this ZIP (demo)", req, raw: '{"status":"rejected","reason":"no coverage"}' };
     const price = Math.round((base + (parseInt(String(l.zip).slice(-2), 10) % 7)) * 100) / 100, token = "DEMO-" + crypto.randomUUID().slice(0, 8);
     return { ok: true, price, token, status: "success", error: "", req, raw: JSON.stringify({ status: "success", bid: price, ping_id: token }) };
@@ -166,7 +166,7 @@ const RULES = {
     ],
   },
 };
-const PRICE = { roofing: 38, windows: 30 };
+const PRICE = { roofing: 38, windows: 30, hvac: 32, plumbing: 26, pest: 22 };
 // Publisher-facing names for failed checks: always OUR field names, never a buyer's own schema
 const OUR_NAME = { Property_Zip: "zip", Property_City: "zip (city)", Property_State: "zip (state)", Property_Owner: "homeowner", Roof_Material: "roof_material", Roof_Task: "project",
   IP_Address: "ip_address", Landing_Page: "landing_page_url", Active_Prospect_URL: "trustedform_cert_url", First_Name: "first_name", Last_Name: "last_name", Primary_Phone: "phone",
