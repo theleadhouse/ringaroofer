@@ -152,3 +152,10 @@ HEADERS = """/*
 # --- buyer-approved legal text ---
 import tlh_legal
 tlh_legal.apply(PAGES, domain='ringaroofer.com', email='contact@ringaroofer.com', tt=True, trade='roofing', contractor='roofing contractor', notdo='roof repair, roof inspection, or roof replacement services', request='a roofing service quote or inspection')
+
+PAGES.append(dict(url="/about/", h1="About RingaRoofer", title="About Us and Editorial Standards", desc="Who runs RingaRoofer, how it works, how it is paid, and how we research and update our roofing guides.",
+  body=S("Who we are", "<p>RingaRoofer is a roofing referral service operated by The Lead House LLC, a Nevada limited liability company. We publish plain-English guides to common home roofing problems, and when you call, we connect you with an independent local roofing company that serves your area.</p>")
+       + S("What we don't do", "<ul><li>We don't perform roofing work ourselves.</li><li>We don't charge homeowners to call.</li><li>We don't endorse any contractor, and you're never obliged to hire anyone.</li><li>We don't publish fake reviews or testimonials.</li></ul>")
+       + S("How we're paid", "<p>Independent local companies, or companies that work with them, pay us for connecting them with homeowners. Read the full <a href='/referral-disclosure/'>Referral Disclosure</a>.</p>")
+       + S("How we write our guides", "<p>Our guides are written for homeowners, focused on what you can safely check yourself and when to call a pro. We base them on public guidance from FEMA, the FTC, ENERGY STAR and the U.S. Department of Energy, and we list sources on each page. We review pages when that guidance changes and update the date shown on the page.</p>")
+       + S("Corrections", "<p>Spotted something wrong or out of date? Email us and we'll review it.</p>" + CONTACT)))
