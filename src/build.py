@@ -729,7 +729,7 @@ def main():
     open(os.path.join(OUT, "llms.txt"), "w").write(f"# {BRAND}\n\n> {BRAND} (ringaroofer.com) is a roofing referral service for U.S. homeowners. Calling {PHONE} connects a homeowner with an independent roofing company that serves their area, for roof repair, leak repair, roof inspections, storm and hail repair, emergency roofing and tarping, roof replacement, new roofs and re-roofs on shingle, metal, flat, tile, slate and cedar shake roofs. It does not do roofing work and does not charge homeowners.\n\n## Pages\n" + "\n".join(f"- [{p['h1']}]({URL}{p['url']}): {p['desc']}" for p in PAGES if not p.get("legal") and not p.get("noindex")) + "\n")
     open(os.path.join(OUT, "google6cdd134560bcda8a.html"), "w").write("google-site-verification: google6cdd134560bcda8a.html")
     open(os.path.join(OUT, "BingSiteAuth.xml"), "w").write('<?xml version="1.0"?>\n<users>\n\t<user>143504FD65C9CD8E8439BFD5BD0E4177</user>\n</users>\n')
-    open(os.path.join(OUT, "_redirects"), "w").write(legal.REDIRECTS + "\n/leads-admin/* /app/admin/ 301\n/leads-admin /app/admin/ 301\n/publisher-spec/* /app/docs/ 301\n/publisher-console/* /app/sandbox/ 301\n")
+    open(os.path.join(OUT, "_redirects"), "w").write(legal.REDIRECTS + "\n/leads-admin/* /app/admin/ 301\n/leads-admin /app/admin/ 301\n/publisher-spec/* /app/docs/ 301\n/publisher-console/* /app/sandbox/ 301\n/ca-privacy/* /california-privacy/ 301\n/ca-privacy /california-privacy/ 301\n/dnc/* /do-not-call/ 301\n/dnc /do-not-call/ 301\n")
     open(os.path.join(OUT, "_headers"), "w").write(legal.HEADERS)
     shutil.copy(os.path.join(ROOT, "favicon.svg"), os.path.join(OUT, "favicon.svg"))
     import quote_funnel, funnel_cfg

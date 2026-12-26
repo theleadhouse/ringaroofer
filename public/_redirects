@@ -55,6 +55,10 @@
 /leads-admin /app/admin/ 301
 /publisher-spec/* /app/docs/ 301
 /publisher-console/* /app/sandbox/ 301
+/ca-privacy/* /california-privacy/ 301
+/ca-privacy /california-privacy/ 301
+/dnc/* /do-not-call/ 301
+/dnc /do-not-call/ 301
 /get-matched /get-a-quote/ 301
 /get-matched/ /get-a-quote/ 301
 /quote /get-a-quote/ 301

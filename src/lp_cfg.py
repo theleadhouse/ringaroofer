@@ -13,7 +13,7 @@ STEPS = [("Tell us about your roof", "Use the form or call {PHONE}. It takes und
          ("Get matched", "We connect you with an independent roofing company that serves your ZIP code."),
          ("You decide", "They look at the roof and explain the options. No obligation to go ahead.")]
 END = ("Talk to a local roofer now.", "One call. No charge. No obligation.")
-LEGAL = [("RingaRoofer.com", "/"), ("Privacy", "/privacy/"), ("Terms", "/terms/"), ("Referral Disclosure", "/referral-disclosure/"), ("California Privacy", "/ca-privacy/"), ("Do Not Call", "/dnc/")]
+LEGAL = [("RingaRoofer.com", "/"), ("Privacy", "/privacy/"), ("Terms", "/terms/"), ("Referral Disclosure", "/referral-disclosure/"), ("California Privacy", "/california-privacy/"), ("Do Not Call", "/do-not-call/")]
 
 PAGES = [
  dict(slug="roof-repair", photo="roofer", kick="Roof repair",
