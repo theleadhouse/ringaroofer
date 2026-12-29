@@ -37,16 +37,21 @@
     var u = inject("https://bat.bing.net/bat.js");
     u.onload = function () { var o = { ti: C.microsoftUet, enableAutoSpaTracking: true }; o.q = window.uetq; window.uetq = new UET(o); window.uetq.push("pageLoad"); };
   }
-  if (C.clarity) (function (c, l, a, r, i) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); }; inject("https://www.clarity.ms/tag/" + i); })(window, d, "clarity", "script", C.clarity);
+  // Dec 30 2026: heavy analytics (Clarity, PostHog) wait until the page has loaded and the browser is idle, or the first tap/scroll.
+  var later = function (fn) { var done = false, go = function () { if (done) return; done = true; try { fn(); } catch (e) {} };
+    ["pointerdown", "keydown", "scroll", "touchstart"].forEach(function (ev) { addEventListener(ev, go, { once: true, passive: true }); });
+    var idle = function () { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1500 }); else go(); }, 1500); };
+    if (document.readyState === "complete") idle(); else addEventListener("load", idle); };
+  if (C.clarity) later(function () { (function (c, l, a, r, i) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); }; inject("https://www.clarity.ms/tag/" + i); })(window, d, "clarity", "script", C.clarity); });
 
   // ---------- PostHog (visits, call taps, replays; all typed input masked) ----------
   var PH = C.posthog === undefined ? "phc_tN48J27YUECa3ZNmvMbE7RNUUVbtE9P9fETjbmwbxtA6" : C.posthog;
-  if (PH && !optedOut) try {
+  if (PH && !optedOut) later(function () {
     !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once register_for_session unregister identify setPersonProperties group reset get_distinct_id get_session_id opt_in_capturing opt_out_capturing has_opted_out_capturing startSessionRecording stopSessionRecording getFeatureFlag isFeatureEnabled onFeatureFlags".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-    posthog.init(PH, { api_host: C.posthogHost || "https://us.i.posthog.com", defaults: "2026-08-30", person_profiles: "identified_only",
+    posthog.init(PH, { api_host: C.posthogHost || "https://us.i.posthog.com", defaults: "2026-08-30", person_profiles: "identified_only", disable_surveys: true,
       session_recording: { maskAllInputs: true, maskTextSelector: "[data-ph-mask]" } });
     posthog.register({ site: location.hostname.replace(/^www\./, "") });
-  } catch (e) {}
+  });
   function ph(ev, props) { try { if (window.posthog && posthog.capture) posthog.capture(ev, props || {}); } catch (e) {} }
 
   function conv(kind, place) {

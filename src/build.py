@@ -15,7 +15,7 @@ from questions import Q as QS, CATS as QCATS
 QBY = {q[0]: q for q in QS}
 
 ROOT = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.normpath(os.path.join(ROOT, "..", "public"))
-V = "20261229a"; UPDATED = "2026-12-29"
+V = "20261230a"; UPDATED = "2026-12-29"
 GSC_META = "xz9ncKiRn5z77EkCuE-lelMPzNC5h_5giCsF33PhNyk"
 for _s in SERVICES: _s["faqs"] = _s["faqs"][:-1] + FQ.EXTRA.get(_s["slug"], []) + _s["faqs"][-1:] if _s["faqs"] and _s["faqs"][-1][0].startswith("Do you do") else _s["faqs"] + FQ.EXTRA.get(_s["slug"], [])
 TOPIC = {"roof-repair": "Roof repair", "roof-leak-repair": "Roof leak", "emergency-roof-repair": "Emergency repair or tarp", "roof-tarping": "Emergency repair or tarp",
@@ -54,8 +54,8 @@ def pic(key, w=900, h=None, eager=False, cls=""):
     src, alt, _ = P[key]
     ld = 'fetchpriority="high"' if eager else 'loading="lazy"'
     hh = h or int(w * .7)
-    return (f'<img class="{cls}" src="{img(src, w, hh)}" srcset="{img(src, w // 2, hh // 2)} {w // 2}w, {img(src, w, hh)} {w}w, {img(src, int(w * 1.5), int(hh * 1.5))} {int(w * 1.5)}w" '
-            f'sizes="(max-width: 700px) 100vw, {w}px" width="{w}" height="{hh}" alt="{esc(alt)}" {ld} decoding="async">')
+    return (f'<img class="{cls}" src="{img(src, w, hh)}" srcset="{img(src, w // 3, hh // 3)} {w // 3}w, {img(src, w // 2, hh // 2)} {w // 2}w, {img(src, w, hh)} {w}w, {img(src, int(w * 1.5), int(hh * 1.5))} {int(w * 1.5)}w" '
+            f'sizes="(max-width: 700px) {'70vw' if eager else '100vw'}, {w}px" width="{w}" height="{hh}" alt="{esc(alt)}" {ld} decoding="async">')
 
 LOGO = ('<svg class="logo-mark" width="42" height="42" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#13233A"/>'
         '<path d="M8 22 20 12l12 10" fill="none" stroke="#F26B1D" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
