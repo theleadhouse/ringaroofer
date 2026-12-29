@@ -97,7 +97,7 @@ REDIRECTS = """/services/roof-leak                           /services/roof-leak
 /resources/repair-vs-replacement.html         /library/roof-repair-or-replace/           301
 /resources/repair-vs-replacement              /library/roof-repair-or-replace/           301
 /reviews                                      /questions/                                301
-/about                                        /how-it-works/                             301
+/about                                        /about/                                    301
 /faq                                          /#faq                                      301
 /reviews/write/                                /questions/                                301
 /reviews/                                     /questions/                                301
@@ -105,7 +105,7 @@ REDIRECTS = """/services/roof-leak                           /services/roof-leak
 /index.html                                   /                                          301
 /how-it-works.html                            /how-it-works/                             301
 /faq.html                                     /#faq                                      301
-/about.html                                   /how-it-works/                             301
+/about.html                                   /about/                                    301
 /contact.html                                 /contact/                                  301
 /reviews.html                                 /                                          301
 /referral-disclosure.html                     /referral-disclosure/                      301
