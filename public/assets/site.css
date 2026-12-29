@@ -491,3 +491,5 @@ h3.mt{margin-top:30px}
 .gtile:hover{border-color:var(--navy);transform:translateY(-2px)}.gtile>span:nth-child(2){flex:1}.gtile b{display:block;font-size:16px}.gtile small{display:block;color:#5b6b80;font-size:13.5px;margin-top:2px}
 .gt-ic{width:40px;height:40px;border-radius:10px;background:#EEF5FB;display:grid;place-items:center;flex:none}
 @media(max-width:860px){.gtiles{grid-template-columns:1fr}}
+.grantbox{border:2px solid #1f8a4c;background:#f1faf4;border-radius:16px;padding:20px 22px;margin:18px 0 26px}.grantbox .kick{color:#1f6b3d;font-weight:800;margin:0 0 4px}.grantbox .big{font-size:1.35rem;margin:0 0 8px}.grantbox .srcs{margin-top:10px}
+.lead2{font-size:1.12rem}

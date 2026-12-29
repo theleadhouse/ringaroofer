@@ -10,11 +10,12 @@ from content import *
 import legal
 import faqs as FQ
 from rr_state_detail import detail
+import rr_grants as GR
 from questions import Q as QS, CATS as QCATS
 QBY = {q[0]: q for q in QS}
 
 ROOT = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.normpath(os.path.join(ROOT, "..", "public"))
-V = "20261127f"; UPDATED = "2026-11-20"
+V = "20261229a"; UPDATED = "2026-12-29"
 GSC_META = "xz9ncKiRn5z77EkCuE-lelMPzNC5h_5giCsF33PhNyk"
 for _s in SERVICES: _s["faqs"] = _s["faqs"][:-1] + FQ.EXTRA.get(_s["slug"], []) + _s["faqs"][-1:] if _s["faqs"] and _s["faqs"][-1][0].startswith("Do you do") else _s["faqs"] + FQ.EXTRA.get(_s["slug"], [])
 TOPIC = {"roof-repair": "Roof repair", "roof-leak-repair": "Roof leak", "emergency-roof-repair": "Emergency repair or tarp", "roof-tarping": "Emergency repair or tarp",
@@ -442,6 +443,9 @@ for t in TYPES:
              + (sec(faq_html(fq), "soft", "Questions", "FAQ") if fq else "") + sec(svc_cards(SERVICES[:3]), "", "Popular services"), service=f'{t["name"]} repair and replacement')
 
 # ---------------------------------------------------------------- coverage
+# Dec 29 2026: after the Dec core update dropped near-identical state pages, only states with unique content (stronger-roof programs)
+# or real recent impressions stay indexed; the rest stay live for visitors but noindex.
+STATE_KEEP = {"MI", "CA", "DE", "CO", "GA", "MO", "MD"}
 RPHOTO = {"Northeast": "shingles2", "Southeast": "storm2", "Midwest": "hail", "South Central": "storm", "Mountain West": "metal", "West": "tile"}
 by_region = {}
 for code, name, reg, cities, extra in STATES: by_region.setdefault(reg, []).append(name)
@@ -454,7 +458,8 @@ for code, name, reg, cities, extra in STATES:
     fq = [(f"Do you have roofers in {name}?", f"Yes. Our network connects homeowners across {name} with independent roofing companies. Availability can vary by ZIP code and type of work."),
           (f"How fast can a roofer come out in {name}?", "It depends on your location, the season and recent weather. After major storms roofers book up quickly, so call early.")]
     _dh, _dq = detail(code, name, cities); fq = fq + _dq
-    body = (sec(f'<div class="doc"><h2>Roofing in {name}</h2><p>{extra} {REGIONS[reg]}</p>{_dh}<h2>Roofing help we connect {name} homeowners with</h2><ul class="ticks">'
+    _gh, _gq = GR.state_block(code, name); fq = _gq + fq
+    body = (sec(f'<div class="doc"><h2>Roofing in {name}</h2><p>{extra} {REGIONS[reg]}</p>{_gh}{_dh}<h2>Roofing help we connect {name} homeowners with</h2><ul class="ticks">'
                 + "".join(f'<li><a href="/services/{s["slug"]}/">{s["name"]}</a>: {s["short"]}</li>' for s in SERVICES) + '</ul>'
                 + f'<h2>Areas served in {name}</h2><p>Homeowners across {name} call us, including in and around ' + ", ".join(cities[:-1]) + f' and {cities[-1]}. Call and we\'ll check availability for your ZIP code.</p>'
                 + f'<h2 id="hire">Before you hire a roofer in {name}</h2><ul class="ticks"><li>Ask how long they\'ve worked in {name} and for local references.</li><li>Confirm they hold the credentials and coverage {name} requires for roofing work.</li><li>Get the scope of work in writing before work starts.</li><li>After big storms, be cautious with door-to-door crews.</li></ul></div>'
@@ -468,7 +473,7 @@ for code, name, reg, cities, extra in STATES:
         h1=f"Roofers in {name}", trail=[("Coverage", "/coverage/"), (name, u)],
         hero=phero(f"Roofers in {name}: what to know first", f"Roof leak, storm-hit roof or thinking about a new roof in {name}? Here's what to check, the main roof risks in {name}, and how to find a roofer who serves your area.", [("Coverage", "/coverage/"), (name, u)], "state-" + code.lower(), RPHOTO[reg],
                    qs=[("What's going on with my roof?", "problems"), (f"What are the main roof risks in {name}?", "risks"), ("What can I check from the ground?", "check-ground"), (f"Before I hire a roofer in {name}", "hire"), ("Questions people ask", "faq")], kick=name),
-        body=body, faqs=fq, service="Roofing referral", state=name)
+        body=body, faqs=fq, service="Roofing referral", state=name, noindex=(code not in GR.G and code not in STATE_KEEP))
 
 # ---------------------------------------------------------------- roof problems hub + pages
 JUMPP = [("check", "Check first"), ("if-you-see", "If you see"), ("what-to-do", "What to do"), ("roofer", "What a roofer does"), ("example", "Example"), ("faq", "Questions"), ("words", "Words")]
@@ -518,11 +523,12 @@ add(url="/how-it-works/", title="How RingaRoofer Works | One Call, One Local Roo
 add(url="/library/", title="Roof Library: Leaks, New Roofs, Materials & Hail | RingaRoofer", desc="Plain-English roofing help: what to do when the roof leaks, signs you need a new roof, how long roofs last, repair or replace, materials and hail checklists.",
     h1="Roof Library", trail=[("Roof Library", "/library/")], hero=phero("Roof Library", "Plain-English roofing help for homeowners.", [("Roof Library", "/library/")], "library", "shingles2"),
     body=sec('<div class="pgrid">' + "".join(f'<a class="pcard" href="/library/{a["slug"]}/"><div class="pc-img">{pic(a["photo"], 640, 440)}</div><div class="pc-body"><h3>{a["h1"]}</h3><p>{a["lead"]}</p><span class="more">Read {ic("arrow",16)}</span></div></a>' for a in ARTICLES) + '</div>'))
+ARTICLES.insert(0, GR.article())
 for a in ARTICLES:
     u = f'/library/{a["slug"]}/'
-    add(url=u, title=a["title"], desc=a["desc"], h1=a["h1"], trail=[("Roof Library", "/library/"), (a["h1"], u)], article=True, ogimg=img(P[a["photo"]][0], 1200, 630),
+    add(url=u, title=a["title"], desc=a["desc"], h1=a["h1"], trail=[("Roof Library", "/library/"), (a["h1"], u)], article=True, faqs=a.get("faq"), ogimg=img(P[a["photo"]][0], 1200, 630),
         hero=phero(a["h1"], a["lead"], [("Roof Library", "/library/"), (a["h1"], u)], "library-" + a["slug"], a["photo"]),
-        body=sec(f'<div class="doc">{a["body"]}</div><aside class="doc-side"><div class="sticky">{now_box()}</div></aside>', "doc-wrap"))
+        body=sec(f'<div class="doc">{a["body"]}</div><aside class="doc-side"><div class="sticky">{now_box()}</div></aside>', "doc-wrap") + (sec(faq_html(a["faq"]), "soft", "Questions", "FAQ") if a.get("faq") else ""))
 add(url="/contact/", title="Request a Callback From a Roofer | RingaRoofer", desc="Call (888) 261-1486 or request a callback. RingaRoofer connects you with an independent roofing company serving your area.",
     h1="Request a callback", trail=[("Request a Callback", "/contact/")], form=True,
     hero=lhero("Request a callback", [("Request a Callback", "/contact/")], "The quickest way is to call. Prefer a callback? Fill in the form and a roofing company serving your area will reach out."),
