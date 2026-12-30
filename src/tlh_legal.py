@@ -86,7 +86,19 @@ def ca_privacy(domain, email, trade, eff="October 7, 2026"):
         "<p><b>Website:</b> " + domain + "<br><b>Operating Entity:</b> Ziplead Digital / The Lead House<br><b>Compliance Contact:</b> <a href='mailto:" + email + "'>" + email + "</a></p>",
         f"<p class='small'>© 2026 {domain} | All Rights Reserved.</p>"])
 
-def apply(pages, domain, email, trade, contractor, notdo, request, tt=False, eff_main="October 7, 2026", eff_ca="October 7, 2026"):
+# Dec 30, 2026: sites outside the eLocal categories are operated by The Lead House LLC alone (US entity, US Google Ads account).
+LH = [("an online brand managed by The Lead House and operated by Ziplead Digital", "an online brand operated by The Lead House LLC"),
+      ("a brand managed by The Lead House and operated by Ziplead Digital", "a brand operated by The Lead House LLC"),
+      ("managed by The Lead House and operated by Ziplead Digital", "operated by The Lead House LLC"),
+      ("The Lead House, operated by Ziplead Digital", "The Lead House LLC"),
+      ("The Lead House, Ziplead Digital, and our", "The Lead House LLC and our"),
+      ("Ziplead Digital / The Lead House", "The Lead House LLC"),
+      ("Ziplead Digital", "The Lead House LLC")]
+def _lh(s):
+    for a, b in LH: s = s.replace(a, b)
+    return s
+
+def apply(pages, domain, email, trade, contractor, notdo, request, tt=False, eff_main="October 7, 2026", eff_ca="October 7, 2026", operator="both"):
     """Swap the Privacy, Terms and California pages in a site's legal PAGES list for the approved text."""
     by = {p["url"]: p for p in pages}
     ca = by.get("/ca-privacy/") or by.get("/california-privacy/")
@@ -96,4 +108,8 @@ def apply(pages, domain, email, trade, contractor, notdo, request, tt=False, eff
     t = by["/terms/"]
     t.update(h1="Terms of Service", title="Terms of Service", desc=f"Terms of Service for {domain}, a referral service managed by The Lead House and operated by Ziplead Digital.", body=terms(domain, email, trade, contractor, notdo, tt, eff_main))
     ca.update(h1="California Privacy Rights Notice", title="California Privacy Rights Notice", desc=f"California (CCPA/CPRA) privacy rights for {domain} visitors, and how to opt out of sale or sharing.", body=ca_privacy(domain, email, trade, eff_ca))
+    if operator == "lh":
+        for p in pages:
+            for k in ("body", "desc", "title", "h1"):
+                if isinstance(p.get(k), str): p[k] = _lh(p[k])
     return pages
