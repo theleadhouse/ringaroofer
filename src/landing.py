@@ -16,7 +16,7 @@ CSS = """
 .cl-hero h1{color:#fff;font-size:clamp(36px,4.8vw,58px);line-height:1.04;letter-spacing:-.025em;margin:10px 0 16px}.cl-hero h1 em{display:block;font-style:normal;color:#F5B43A}
 .cl-sub{font-size:19px;line-height:1.5;color:#DCE6F2;margin:0 0 24px}
 .cl-bul{list-style:none;padding:0;margin:0 0 26px;display:flex;flex-wrap:wrap;gap:10px 24px}.cl-bul li{display:flex;gap:8px;align-items:center;font-weight:600}.cl-bul .ic{color:#F5B43A}
-.cl-call{font-size:22px!important;padding:18px 28px!important}.cl-note{color:#B7C5D6;font-size:14px;margin:12px 0 0}
+.cl-call{font-size:22px!important;padding:18px 28px!important}.cl-note{color:#B7C5D6;font-size:14px;margin:12px 0 0}.cl-ready{margin-top:6px;color:#DCE6F2}
 .cl-form{color:var(--ink,#13253F)}
 .cl-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cl-chip{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;font-weight:600;color:var(--navy);text-decoration:none}
 .cl-chip:hover{border-color:var(--navy)}.cl-chip .ic{color:#F06A2C}
@@ -33,6 +33,8 @@ CSS = """
  .cl-3,.cl-two{grid-template-columns:1fr}.cl-hero:after{background:linear-gradient(180deg,rgba(10,22,38,.8),rgba(10,22,38,.93))}}
 """
 
+READY = "Most calls take 2 to 3 minutes. Have your ZIP code and a few words about the problem ready, so the company can tell you if they cover your area."
+
 def write(OUT, g, form=None):
     """form: optional (head_html, card_html, end_html) to put the site's lead form in the first view."""
     ic, pic, call_btn, faq_html, BRANDH, PHONE, TEL, DISCLAIMER, V, check = (g[k] for k in ("ic", "pic", "call_btn", "faq_html", "BRANDH", "PHONE", "TEL", "DISCLAIMER", "V", "check"))
@@ -44,7 +46,7 @@ def write(OUT, g, form=None):
         steps = "".join(f'<div><span class="cl-n">{i+1}</span><b>{a.replace("{PHONE}", PHONE)}</b><p>{b}</p></div>' for i, (a, b) in enumerate(C.STEPS))
         bul = "".join(f'<li>{ic("check",18)} {b}</li>' for b in p.get("bullets", C.BULLETS))
         txt = (f'<div class="cl-in"><p class="kick">{p["kick"]}</p><h1>{p["h1a"]} <em>{p["h1b"]}</em></h1><p class="cl-sub">{p["sub"]}</p><ul class="cl-bul">{bul}</ul>'
-               f'{call_btn("btn btn-call xl cl-call", "Call " + PHONE, place + "-hero")}<p class="cl-note">{C.CALL_NOTE}</p></div>')
+               f'{call_btn("btn btn-call xl cl-call", "Call " + PHONE, place + "-hero")}<p class="cl-note">{C.CALL_NOTE}</p><p class="cl-note cl-ready">{getattr(C, "READY", READY)}</p></div>')
         inner = f'<div class="wrap cl-grid">{txt}<div class="cl-form">{form[1]}</div></div>' if form else f'<div class="wrap">{txt}</div>'
         safety = f'<div class="cl-box cl-warn"><h3>{C.SAFETY[0]}</h3><p>{C.SAFETY[1]}</p></div>' if C.SAFETY else ""
         body = f'''<header class="cl-hdr"><div class="wrap"><span class="brand">{BRANDH}</span>{call_btn("btn btn-call", PHONE, place + "-header")}</div></header>

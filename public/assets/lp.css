@@ -9,7 +9,7 @@
 .cl-hero h1{color:#fff;font-size:clamp(36px,4.8vw,58px);line-height:1.04;letter-spacing:-.025em;margin:10px 0 16px}.cl-hero h1 em{display:block;font-style:normal;color:#F5B43A}
 .cl-sub{font-size:19px;line-height:1.5;color:#DCE6F2;margin:0 0 24px}
 .cl-bul{list-style:none;padding:0;margin:0 0 26px;display:flex;flex-wrap:wrap;gap:10px 24px}.cl-bul li{display:flex;gap:8px;align-items:center;font-weight:600}.cl-bul .ic{color:#F5B43A}
-.cl-call{font-size:22px!important;padding:18px 28px!important}.cl-note{color:#B7C5D6;font-size:14px;margin:12px 0 0}
+.cl-call{font-size:22px!important;padding:18px 28px!important}.cl-note{color:#B7C5D6;font-size:14px;margin:12px 0 0}.cl-ready{margin-top:6px;color:#DCE6F2}
 .cl-form{color:var(--ink,#13253F)}
 .cl-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cl-chip{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;font-weight:600;color:var(--navy);text-decoration:none}
 .cl-chip:hover{border-color:var(--navy)}.cl-chip .ic{color:#F06A2C}
